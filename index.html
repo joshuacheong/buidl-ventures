@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buidl Ventures | Software development and digital strategy</title>
+<meta name="description" content="Buidl Ventures advises companies on software development, digital strategy and client operations, from first concept to launch and beyond.">
+<link rel="canonical" href="https://buidl.ventures/">
+<meta property="og:title" content="Buidl Ventures">
+<meta property="og:description" content="Software development and digital strategy, from first concept to launch and beyond.">
+<meta property="og:url" content="https://buidl.ventures/">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1D3FD1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231D3FD1'/%3E%3Cpath d='M6 6h9v20H6zM18 17h8v9h-8z' fill='%23FFD02E'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#1D3FD1;--ink:#0F1C4D;--yellow:#FFD02E;--sheet:#E4EAF6;--white:#fff;--pad:clamp(1.25rem,5vw,5rem)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:Archivo,"Helvetica Neue",Arial,sans-serif;font-size:1.125rem;line-height:1.55;color:var(--ink);background:var(--white)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:4px}
+.light :focus-visible{outline-color:var(--blue)}
+h2{font-size:clamp(2rem,4.5vw,3.5rem);line-height:1.05;font-weight:750;font-stretch:112%;letter-spacing:-.02em;max-width:18ch;text-wrap:balance}
+h3{font-size:1.5rem;line-height:1.2;font-weight:700}
+section{padding:clamp(4rem,9vw,8rem) var(--pad)}
+
+.hero{background:var(--blue);color:var(--white);min-height:100svh;padding:1.5rem var(--pad) 0;display:flex;flex-direction:column;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:.75rem 2rem;justify-content:space-between;align-items:baseline}
+.bar strong{font-weight:750}
+.bar nav{display:flex;gap:1.5rem}
+.bar a{text-decoration:none;padding:.35rem 0}
+.bar nav a:hover{text-decoration:underline;text-underline-offset:.3em}
+.pitch{margin:auto 0;padding:3rem 0;max-width:46rem}
+.pitch h1{font-size:clamp(2.1rem,5vw,4rem);line-height:1.05;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.pitch p{margin-top:1.25rem;font-size:1.25rem;max-width:36rem}
+.word{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(.3rem,1vw,.9rem);width:100%;padding:0;border:0;background:none;color:var(--blue);font:inherit;cursor:pointer}
+.word span{display:grid;place-items:center;height:clamp(5.5rem,24vw,22rem);background:var(--white);font-size:clamp(4rem,19vw,18rem);line-height:1;font-weight:900;font-stretch:100%;transition:transform .55s cubic-bezier(.6,0,.2,1)}
+.word .d,.word .l{background:var(--yellow);color:var(--ink)}
+.word .d{position:relative;z-index:1}
+.word.fixed .d{transform:translateX(calc(100% + clamp(.3rem,1vw,.9rem)))}
+.word.fixed .l{transform:translateX(calc(-100% - clamp(.3rem,1vw,.9rem)))}
+.hint{padding:.9rem 0 1.25rem;font-size:1rem}
+
+.services{display:grid;grid-template-columns:5fr 7fr;gap:3rem clamp(2rem,6vw,6rem)}
+.services dl>div{padding:0 0 2.5rem}
+.services dt{font-size:1.75rem;line-height:1.2;font-weight:700}
+.services dd{margin-top:.6rem;max-width:34rem}
+.lead{margin-top:1.5rem;max-width:30rem}
+
+.work{background:var(--sheet)}
+.case{display:grid;grid-template-columns:4fr 4fr 4fr;gap:1rem clamp(1.5rem,4vw,4rem);padding:2.25rem 0;border-top:3px solid var(--ink)}
+.cases{margin-top:3.5rem}
+.case p strong{display:block}
+
+.why ul{list-style:none;padding:0;margin-top:3.5rem;display:grid;grid-template-columns:repeat(3,1fr);gap:2.5rem clamp(1.5rem,4vw,4rem)}
+.why p{margin-top:.6rem}
+
+.contact{background:var(--yellow)}
+.contact p{margin:1.5rem 0 2.25rem;max-width:34rem}
+.button{display:inline-block;background:var(--ink);color:var(--white);text-decoration:none;font-weight:650;padding:1rem 1.6rem}
+.button:hover{background:var(--blue)}
+footer{background:var(--ink);color:var(--white);padding:2rem var(--pad);font-size:1rem}
+
+@media(max-width:800px){.services,.case,.why ul{grid-template-columns:1fr}.word span{height:30vw}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.word span{transition:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="bar">
+    <strong>Buidl Ventures</strong>
+    <nav aria-label="Main"><a href="#services">Services</a><a href="#work">Work</a><a href="#contact">Contact</a></nav>
+  </div>
+  <div class="pitch">
+    <h1>Software that gets built, not just talked about</h1>
+    <p>We advise companies on software development and digital strategy, and stay with the project from first concept to launch and beyond.</p>
+  </div>
+  <button class="word" type="button" aria-pressed="false" aria-label="Swap the letters to spell build">
+    <span>B</span><span>U</span><span>I</span><span class="d">D</span><span class="l">L</span>
+  </button>
+  <p class="hint" id="hint" aria-live="polite">Yes, we spell it that way. Press the letters to fix it.</p>
+</header>
+
+<main class="light">
+  <section id="services" class="services">
+    <div>
+      <h2>One team across the whole project</h2>
+      <p class="lead">Digital projects slip when strategy, engineering and operations are run separately. We oversee all three, including hiring the technical people you need.</p>
+    </div>
+    <dl>
+      <div><dt>Design and strategy</dt><dd>We research your industry, then test the assumptions behind an idea before you pay to build it.</dd></div>
+      <div><dt>Software development</dt><dd>We shape and deliver digital customer journeys that give people a reason to come back.</dd></div>
+      <div><dt>Client operations</dt><dd>We compare how you run things with industry benchmarks and help you close the gaps.</dd></div>
+    </dl>
+  </section>
+
+  <section id="work" class="work">
+    <h2>Past work</h2>
+    <div class="cases">
+      <article class="case">
+        <h3>Carbon credits marketplace</h3>
+        <p><strong>The question</strong>What data exists to estimate the carbon emissions of network usage and processing?</p>
+        <p><strong>What we delivered</strong>Emissions estimates, and new ways to aggregate the data so it could keep being supplied.</p>
+      </article>
+      <article class="case">
+        <h3>Mobile chat application</h3>
+        <p><strong>The question</strong>How do you build secure messaging that leaves users in control of privacy and sharing?</p>
+        <p><strong>What we delivered</strong>Design guidance drawn from repeated rounds of testing with assigned testers.</p>
+      </article>
+      <article class="case">
+        <h3>Trading platform</h3>
+        <p><strong>The question</strong>How does the platform compare with its competitors for different types of customer?</p>
+        <p><strong>What we delivered</strong>Prioritised feature recommendations to close the gaps with the competition.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="why">
+    <h2>What changes for your business</h2>
+    <ul>
+      <li><h3>A model that fits</h3><p>Digital disruption puts pressure on how you make money. We help you adapt profitably.</p></li>
+      <li><h3>New revenue</h3><p>We look for opportunities sitting in your data, then develop the technology to act on them.</p></li>
+      <li><h3>A stronger team</h3><p>We help your people build the digital skills to carry on after the project ends.</p></li>
+    </ul>
+  </section>
+
+  <section id="contact" class="contact">
+    <h2>Tell us what you want to build</h2>
+    <p>Send a few lines about the project, where it stands today and what is holding it up.</p>
+    <a class="button" href="mailto:contact@buidl.ventures">Email contact@buidl.ventures</a>
+  </section>
+</main>
+<footer>© 2026 Buidl Ventures Pte. Ltd.</footer>
+<script>
+const word=document.querySelector('.word'),hint=document.getElementById('hint');
+word.addEventListener('click',()=>{
+  const fixed=word.classList.toggle('fixed');
+  word.setAttribute('aria-pressed',fixed);
+  hint.textContent=fixed?'Build. That works too.':'Yes, we spell it that way. Press the letters to fix it.';
+});
+</script>
+</body>
+</html>
