@@ -1,0 +1,27 @@
+import {T,SKY,time} from './common.js';
+// Bloom, film tone, and the clouds the camera falls through.
+export function makePost(gl){
+  const quad=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))),cam=new T.Camera();quad.frustumCulled=false;
+  const mat=(f,u)=>new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,vertexShader:'varying vec2 vU;void main(){vU=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 vU;'+f});
+  const o={type:T.HalfFloatType,depthBuffer:false};
+  const main=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4}),N=6,mips=Array.from({length:N},()=>new T.WebGLRenderTarget(4,4,o));
+  const down=mat(`uniform sampler2D t;uniform vec2 p;uniform float first;vec3 s(vec2 o){vec3 c=texture2D(t,vU+o*p).rgb;if(first>.5){c=min(c,vec3(24.));float l=max(c.r,max(c.g,c.b));c*=smoothstep(.55,1.9,l);}return c;}
+    void main(){vec3 c=s(vec2(0))*4.+s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1));gl_FragColor=vec4(c/8.,1.);}`,{t:{value:null},p:{value:new T.Vector2},first:{value:0}});
+  const up=mat(`uniform sampler2D t;uniform vec2 p;uniform float k;void main(){vec3 c=vec3(0);c+=texture2D(t,vU+vec2(-2,0)*p).rgb+texture2D(t,vU+vec2(2,0)*p).rgb+texture2D(t,vU+vec2(0,2)*p).rgb+texture2D(t,vU+vec2(0,-2)*p).rgb;
+    c+=2.*(texture2D(t,vU+vec2(-1,1)*p).rgb+texture2D(t,vU+vec2(1,1)*p).rgb+texture2D(t,vU+vec2(1,-1)*p).rgb+texture2D(t,vU+vec2(-1,-1)*p).rgb);gl_FragColor=vec4(c/12.*k,1.);}`,{t:{value:null},p:{value:new T.Vector2},k:{value:1}});
+  up.blending=T.AdditiveBlending;up.transparent=true;
+  const out=mat(SKY+`uniform sampler2D t,b;uniform float cloud,fall,uT,asp,glow,fade;
+    vec3 aces(vec3 x){mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=a*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081);return clamp(b*x,0.,1.);}
+    void main(){vec3 c=texture2D(t,vU).rgb+texture2D(b,vU).rgb*glow;
+      if(cloud>.001){vec2 d=(vU-.5)*vec2(asp,1.);float r=length(d),a=0.;vec3 cc=vec3(0);
+        for(int i=0;i<3;i++){float z=fract(fall*2.2+float(i)/3.),k=mix(3.4,.35,z);float n=fbm(d*k+float(i)*17.3+vec2(uT*.01,0.));float m=smoothstep(.62-.34*cloud,.92-.30*cloud,n)*sin(z*3.1416);a=1.-(1.-a)*(1.-m);cc+=m*n;}
+        float whole=smoothstep(.55,1.,cloud);a=max(a*min(1.,cloud*1.6),whole);
+        vec3 k=mix(vec3(.16,.15,.24),vec3(.62,.36,.30),smoothstep(-.6,.6,-d.x*.5+d.y*.7+.15))*(.55+.75*fbm(d*2.2+fall*3.));c=mix(c,k,a);}
+      vec2 v=vU-.5;c*=1.-dot(v,v)*.55;c=aces(c*1.18)*fade;c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
+      c+=(hash(gl_FragCoord.xy+fract(uT)*91.)-.5)/160.;gl_FragColor=vec4(c,1.);}`,{t:{value:main.texture},b:{value:mips[0].texture},cloud:{value:0},fall:{value:0},uT:time,asp:{value:1},glow:{value:.55},fade:{value:1}});
+  const pass=(m,to)=>{quad.material=m;gl.setRenderTarget(to);gl.render(quad,cam)};
+  return {main,out:out.uniforms,size(w,h){main.setSize(w,h);mips.forEach((m,i)=>m.setSize(Math.max(2,w>>i+1),Math.max(2,h>>i+1)));out.uniforms.asp.value=w/h},
+    run(){let src=main;mips.forEach((m,i)=>{down.uniforms.t.value=src.texture;down.uniforms.p.value.set(1/src.width,1/src.height);down.uniforms.first.value=i?0:1;pass(down,m);src=m});
+      for(let i=N-2;i>=0;i--){up.uniforms.t.value=mips[i+1].texture;up.uniforms.p.value.set(1/mips[i+1].width,1/mips[i+1].height);up.uniforms.k.value=.85;pass(up,mips[i])}
+      pass(out,null)}};
+}

@@ -1,0 +1,119 @@
+import CITIES from './cities.js';
+import {T,V,lerp,clamp,part,ease,rnd,time,SKY,std,mesh,box,cyl,inst,merge,turn,lights,path} from './common.js';
+// Low orbit above South-East Asia: a steel spaceship releases a line of satellites.
+const R=6371,RAD=Math.PI/180,LON=[60,150],LAT=[-20,40],SG=[1.2868,103.8545];
+const at=(la,lo,r)=>V(Math.cos(la*RAD)*Math.sin(lo*RAD),Math.sin(la*RAD),Math.cos(la*RAD)*Math.cos(lo*RAD)).multiplyScalar(r);
+
+export function makeSpace(load){
+  const earth=new T.Scene(),near=new T.Scene(),camE=new T.PerspectiveCamera(40,1,2,9000),camN=new T.PerspectiveCamera(40,1,.3,4000);
+  const sunE=at(62,-9,1).normalize();
+  const tex=f=>load(f,t=>{t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter});
+  const land=tex('media/earth/land.webp'),glow=tex('media/earth/glow.webp');
+  const g=new T.SphereGeometry(R,220,150,(LON[0]-90)*RAD+Math.PI,(LON[1]-LON[0])*RAD,(90-LAT[1])*RAD,(LAT[1]-LAT[0])*RAD);
+  // place vertices by longitude and latitude, so that the map lines up exactly
+  {const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++){const v=at(lerp(LAT[0],LAT[1],u.getY(i)),lerp(LON[0],LON[1],u.getX(i)),R);p.setXYZ(i,v.x,v.y,v.z)}}
+  const atmos=`vec3 air(vec3 n,vec3 v,vec3 s){float d=dot(n,s),r=pow(1.-max(dot(n,v),0.),3.2);return (mix(vec3(.02,.10,.42),vec3(.30,.62,1.5),smoothstep(-.15,.35,d))*smoothstep(-.42,.25,d)+vec3(.012,.035,.10))*r;}`;
+  const em=new T.ShaderMaterial({uniforms:{uL:{value:land},uG:{value:glow},uS:{value:sunE},uT:time},side:T.DoubleSide,
+    vertexShader:'varying vec2 vU;varying vec3 vP;void main(){vU=uv;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:SKY+atmos+`uniform sampler2D uL,uG;uniform vec3 uS;uniform float uT;varying vec2 vU;varying vec3 vP;
+      void main(){vec3 n=normalize(vP),v=normalize(cameraPosition-vP);float d=dot(n,uS),day=smoothstep(-.06,.30,d);
+      vec3 l=texture2D(uL,vU).rgb;l*=l;vec2 q=vec2(vU.x,vU.y*.5);
+      float cl=texture2D(uG,q+vec2(uT*.00012,0.)).r,sh=texture2D(uG,q+vec2(uT*.00012+.0012,.0006)).r,li=texture2D(uG,q+vec2(0.,.5)).r;
+      cl=smoothstep(.12,.8,cl)*(.72+.5*vnoise(vU*vec2(900.,600.)));
+      float sea=smoothstep(.0,.05,l.b-l.r*1.05);vec3 h=normalize(v+uS);
+      vec3 moon=vec3(.10,.17,.34)*.62;
+      vec3 c=l*(vec3(1.3,1.2,1.05)*day*2.+moon)+sea*pow(max(dot(n,h),0.),60.)*vec3(1.,.72,.45)*1.4*smoothstep(-.02,.2,d);
+      c*=1.-.55*sh*day;c=mix(c,vec3(1.,.93,.86)*day*1.5+moon*.8,cl*.85);
+      c+=vec3(1.,.55,.22)*pow(li,2.4)*1.1*(1.-day)*(1.-cl*.75);
+      c+=air(n,v,uS);gl_FragColor=vec4(c,1.);}`});
+  mesh(g,em,null,earth);
+  // the ocean and atmosphere beyond the map
+  mesh(new T.SphereGeometry(R-6,96,64),new T.ShaderMaterial({uniforms:{uS:{value:sunE}},vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:atmos+'uniform vec3 uS;varying vec3 vP;void main(){vec3 n=normalize(vP),v=normalize(cameraPosition-vP);gl_FragColor=vec4(vec3(.004,.010,.03)+vec3(.02,.06,.16)*smoothstep(-.05,.4,dot(n,uS))+air(n,v,uS),1.);}'}),null,earth);
+  mesh(new T.SphereGeometry(R*1.028,128,96),new T.ShaderMaterial({uniforms:{uS:{value:sunE}},side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform vec3 uS;varying vec3 vP;void main(){vec3 v=normalize(vP-cameraPosition);float b=length(cross(cameraPosition,v));float h=(b-${R}.)/${(R*.028).toFixed(1)};
+      if(h<0.)h=0.;float a=exp(-h*7.)*(1.-smoothstep(.6,1.,h));vec3 n=normalize(vP);float d=dot(n,uS);
+      vec3 c=mix(vec3(.03,.12,.5),vec3(.45,.75,1.6),smoothstep(-.2,.3,d));c=mix(c,vec3(1.7,.75,.32),exp(-abs(d+.02)*9.)*exp(-h*5.)*.75);
+      gl_FragColor=vec4(c*a*(.14+1.5*smoothstep(-.35,.15,d)),1.);}`}),null,earth);
+  {const b=Uint8Array.from(atob(CITIES),c=>c.charCodeAt(0)),d=new DataView(b.buffer),l=[];for(let i=0;i<b.length;i+=5){const s=b[i+4]/255,lo=d.getInt16(i,true)/200,la=d.getInt16(i+2,true)/200;
+     l.push({a:at(la,lo,R+2).toArray(),c:[3.2*(.4+s),1.75*(.4+s),.72*(.4+s)],s:7+34*s*s});if(s>.36)for(let k=0;k<s*16;k++){const r=Math.sqrt(rnd())*s*.55,f=rnd(6.28);l.push({a:at(la+Math.sin(f)*r,lo+Math.cos(f)*r,R+2).toArray(),c:[2.4,1.3,.5],s:rnd(4,9)})}}lights(l,earth)}
+  // stars and the sun
+  {const l=[];for(let i=0;i<1500;i++){const v=V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(3500),b=Math.pow(rnd(),5);l.push({a:v.toArray(),c:[2+b*9,2.2+b*9,2.8+b*9],s:4+b*12})}near.add(near.userData.sky=new T.Group());lights(l,near.userData.sky);
+   lights([{a:[0,0,0],c:[60,44,30],s:230},{a:[0,0,0],c:[2.2,1.3,.7],s:1500}],near.userData.sun=new T.Group());near.add(near.userData.sun)}
+
+  // ---- the ship, 50 metres of stainless steel, nose towards +Y
+  const ship=new T.Group();near.add(ship);
+  const canvas=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t};
+  const skin=canvas(1024,1024,(x,w,h)=>{x.fillStyle='#d5d9de';x.fillRect(0,0,w,h);for(let j=0;j<27;j++){const y=j*h/27;for(let i=0;i<8;i++){const v=208+rnd(9)|0;x.fillStyle=`rgb(${v},${v+3},${v+7})`;x.fillRect((i+(j%2)*.5)*w/8,y,w/8,h/27)}x.fillStyle='#9aa1a8';x.fillRect(0,y,w,1)}
+    // dark heat tiles on the belly
+    const T0=w*.5;for(let j=0;j<150;j++)for(let i=0;i<72;i++){const v=17+rnd(13)|0;x.fillStyle=`rgb(${v},${v},${v+2})`;x.fillRect(T0+i*w*.5/72,j*h/150,w*.5/72-1,h/150-1)}
+    x.fillStyle='#0a0b0c';x.fillRect(T0-3,0,3,h)});skin.colorSpace=T.SRGBColorSpace;
+  const rough=canvas(1024,1024,(x,w,h)=>{x.fillStyle='rgb(0,72,255)';x.fillRect(0,0,w,h);for(let i=0;i<2600;i++){x.fillStyle=`rgba(0,${50+rnd(90)|0},255,.16)`;x.fillRect(rnd(w*.5),rnd(h),rnd(4,90),rnd(1,14))}x.fillStyle='rgb(0,150,0)';x.fillRect(w*.5,0,w*.5,h);
+    for(let j=0;j<27;j++){x.fillStyle='rgb(0,130,210)';x.fillRect(0,j*h/27,w*.5,3)}});
+  const steel=new T.MeshStandardMaterial({map:skin,roughnessMap:rough,metalnessMap:rough,roughness:1,metalness:1,envMapIntensity:1.25}),plain=std('#c9ced4',{metalness:1,roughness:.24}),tile=std('#131416',{roughness:.62}),dark=std('#1b1d20',{metalness:.8,roughness:.4});
+  const prof=[[0,50.2],[.35,50.1],[.9,49.6],[1.7,48.3],[2.5,46.4],[3.2,44],[3.75,41.3],[4.15,38.4],[4.4,35.6],[4.5,33],[4.5,0]].reverse().map(p=>new T.Vector2(...p));
+  const body=new T.LatheGeometry(prof,128,-Math.PI/2);{const u=body.attributes.uv,p=body.attributes.position;for(let i=0;i<u.count;i++)u.setY(i,p.getY(i)/50.2)}
+  mesh(body,steel,null,ship);
+  // the belly faces local -X after the texture split; flaps sit on the split
+  const flap=(pts,x,y,s)=>{const f=new T.Shape(pts.map(p=>new T.Vector2(p[0]*s,p[1])));const ge=new T.ExtrudeGeometry(f,{depth:.5,bevelEnabled:true,bevelSize:.12,bevelThickness:.12,bevelSegments:2});ge.translate(0,0,-.25);
+    const G=new T.Group();mesh(ge,plain,null,G);mesh(ge,tile,[0,0,-.22],G);G.position.set(0,y,0);G.userData.x=x*s;const h=new T.Group();h.add(G);G.position.x=x*s;ship.add(h);mesh(cyl(.38,.38,Math.abs(pts[2][1]-pts[0][1])*.8,16),plain,[x*s*.985,y+Math.abs(pts[2][1])*.46,0],ship);return G};
+  const flaps=[flap([[0,0],[4.6,.6],[4.6,7.2],[0,11.5]],4.3,.8,1),flap([[0,0],[4.6,.6],[4.6,7.2],[0,11.5]],4.3,.8,-1),flap([[0,0],[2.6,1],[2.3,4.6],[0,6.8]],3.95,37.2,1),flap([[0,0],[2.6,1],[2.3,4.6],[0,6.8]],3.95,37.2,-1)];
+  // engines
+  const bell=(r,h)=>new T.LatheGeometry([[.28,1],[.34,.85],[.55,.6],[.78,.3],[.95,.08],[1,0],[.94,0],[.7,.3],[.3,.8]].map(p=>new T.Vector2(p[0]*r,p[1]*h)),40);
+  mesh(cyl(4.3,4.3,.4,48),dark,[0,.6,0],ship);const bm=std('#8b8f95',{metalness:1,roughness:.3,side:T.DoubleSide});
+  for(let i=0;i<3;i++){const a=i*2.094+.5;mesh(bell(1.25,3),bm,[Math.cos(a)*2.75,-2.3,Math.sin(a)*2.75],ship);mesh(bell(.68,2),bm,[Math.cos(a+1.05)*1.25,-1.5,Math.sin(a+1.05)*1.25],ship)}
+  // payload slot, on the sky side
+  mesh(box(7,1.7,.5),std('#050607',{roughness:.9}),[0,33.6,4.32],ship);mesh(box(7.4,.12,.3),plain,[0,34.55,4.5],ship);mesh(box(7.4,.12,.3),plain,[0,32.7,4.5],ship);
+  mesh(box(6.6,.08,.1),new T.MeshBasicMaterial({color:new T.Color(3.2,2.5,1.7)}),[0,34.38,4.5],ship);
+  // landing-style lamps and a soft running light, no markings of any kind
+  const runner=lights([{a:[0,49.7,.9],c:[.6,3,1],s:1.1,k:.6},{a:[4.7,12,.6],c:[3,.5,.3],s:1.1,k:.6,p:.5}],ship);
+
+  // ---- satellites
+  const cell=canvas(512,256,(x,w,h)=>{x.fillStyle='#0a1428';x.fillRect(0,0,w,h);for(let i=0;i<16;i++)for(let j=0;j<6;j++){const v=rnd();x.fillStyle=`rgb(${22+v*14},${38+v*20},${70+v*36})`;x.fillRect(i*w/16+2,j*h/6+2,w/16-4,h/6-4)}});cell.colorSpace=T.SRGBColorSpace;
+  const sat=new T.Group(),pan=new T.MeshStandardMaterial({map:cell,metalness:.6,roughness:.6,envMapIntensity:.6,emissive:'#a9bce6',emissiveMap:cell,emissiveIntensity:1.5}),bus=std('#dfe3e8',{metalness:.7,roughness:.5,envMapIntensity:.7,emissive:'#5a6068',emissiveIntensity:.5}),gold=std('#c99a4a',{metalness:1,roughness:.32});
+  const SATS=16,geoBus=merge([[box(4.1,.24,2.7)],[box(3.7,.1,.5),[0,-.17,.7]],[box(3.7,.1,.5),[0,-.17,-.1]],[box(.5,.4,.5),[1.5,.3,-.9]],[cyl(.32,.2,.3,20),[-1.4,.27,-.8]],[cyl(.32,.2,.3,20),[-.5,.27,-.8]],[box(.12,.12,1.2),[0,0,-1.9]],[box(.12,.12,1.2),[0,0,1.9]]]);
+  const geoPan=merge([[box(3.7,.05,8.2),[0,.05,6.6]],[box(3.7,.05,8.2),[0,.05,-6.6]]]);
+  const geoFoil=merge([[box(1.2,.3,1.2),[.6,.25,.5]],[cyl(.09,.09,.9,10),[-1.7,.5,.9]]]);
+  const iB=new T.InstancedMesh(geoBus,bus,SATS),iP=new T.InstancedMesh(geoPan,pan,SATS),iF=new T.InstancedMesh(geoFoil,gold,SATS);for(const i of[iB,iP,iF]){i.frustumCulled=false;near.add(i)}
+  const beacons=lights(Array.from({length:SATS},(_,i)=>({a:[0,0,0],c:[2.4,2.8,3.4],s:1.5})),near);
+
+  // light: a hard sun, blue earthshine from below
+  const env=new T.Scene();{const e=(c,p,s)=>{const m=mesh(new T.SphereGeometry(1,24,16),new T.MeshBasicMaterial({color:new T.Color(...c)}),p,env);m.scale.set(...s)};env.background=new T.Color(.003,.005,.010);
+    const gm=new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 v;void main(){float y=v.y+.28;vec3 c=vec3(.004,.007,.014);c+=vec3(.05,.10,.20)*smoothstep(0.,-.35,y);c+=vec3(.35,.72,1.5)*exp(-abs(y)*22.)*(.35+1.8*pow(max(dot(normalize(v.xz),normalize(vec2(-.36,-.93))),0.),3.));gl_FragColor=vec4(c,1.);}`});
+    mesh(new T.SphereGeometry(50,64,48),gm,null,env);e([60,46,34],[-14,-4,-34],[3,3,3]);e([2.6,3,3.8],[-30,14,14],[9,9,9]);e([1.1,1.0,1.2],[26,20,20],[8,8,8])}
+  near.userData.env=env;
+  const key=new T.DirectionalLight('#ffd9b0',5.5);near.add(key,key.target);near.add(new T.HemisphereLight('#0a1020','#29507e',1.1));
+
+  // ---- the camera. Orbit first, then a fall to Singapore.
+  const q=new T.Quaternion(),basis=new T.Matrix4(),frame=new T.Quaternion(),look=new T.Matrix4(),tmp=V(),up=V(),e=new T.Euler();
+  // t, latitude, longitude, altitude in km, yaw, pitch, roll
+  const orbit=path([[0,-10.5,101.2,550,-.07,-.27,.06],[.3,-8.8,101.8,535,-.02,-.34,.05],[.55,-5.6,102.6,470,.02,-.52,0],[.78,-2.2,103.35,300,0,-.92,0],[1,.55,103.79,60,0,-1.25,0]]);
+  // the camera beside the ship, in metres
+  const beside=path([[0,-3,6,74],[.3,3,10,60],[.55,16,26,42],[.75,42,64,16],[1,80,140,-40]]);
+  const sx=V(),sy=V(),sz=V(),m4=new T.Matrix4(),dq=new T.Quaternion(),face=new T.Quaternion();
+  return {earth,near,camE,camN,frame(t,asp,fov,tall){
+    const [,la,lo,alt,yaw,pitch,roll]=orbit(t);
+    const p=at(la,lo,R+alt);up.copy(p).normalize();const north=V(0,1,0).addScaledVector(up,-up.y).normalize(),east=V().crossVectors(north,up);
+    basis.makeBasis(east,up,north.clone().negate());frame.setFromRotationMatrix(basis);
+    e.set(pitch,-yaw,roll,'YXZ');q.setFromEuler(e);
+    camE.position.copy(p);camE.quaternion.copy(frame).multiply(q);
+    const [,x,y,z]=beside(t),T1=time.value;
+    camN.position.set(tall?x*.4+10:x,y+Math.sin(T1*.22)*.5,z*(tall?1.5:1)+Math.sin(T1*.17)*.8);camN.quaternion.copy(q);
+    for(const c of[camE,camN]){c.fov=fov;c.aspect=asp;c.updateProjectionMatrix();c.updateMatrixWorld()}
+    near.userData.sky.quaternion.copy(frame).invert();near.userData.sky.position.copy(camN.position);
+    const sl=sunE.clone().applyQuaternion(frame.clone().invert());near.userData.sun.position.copy(camN.position).addScaledVector(sl,3300);
+    near.userData.sun.visible=camE.position.clone().addScaledVector(sunE,-camE.position.dot(sunE)).length()>R*1.002;
+    key.position.copy(sl).multiplyScalar(100);
+    // the ship hangs to the right of the headline, nose towards the horizon
+    sy.set(-.66,.14+Math.sin(T1*.13)*.012,-.80).normalize();sz.set(.35,.92,-.05).addScaledVector(sy,-sz.dot(sy)).normalize();sx.crossVectors(sy,sz);ship.quaternion.setFromRotationMatrix(m4.makeBasis(sx,sy,sz));ship.position.set(37,-8,8);
+    flaps.forEach((f,i)=>f.rotation.y=(i%2?-1:1)*(.28+.10*Math.sin(T1*.5+i)));
+    // satellites leave the slot one after another and open their panels
+    ship.updateMatrixWorld();const slot=V(0,33.6,5).applyMatrix4(ship.matrixWorld),dir=V(0,.12,1).transformDirection(ship.matrixWorld),bp=beacons.geometry.attributes;
+    for(let i=0;i<SATS;i++){const a=((i+T1*.045)%SATS),f=Math.pow(a,1.55)*2.6;
+      tmp.copy(slot).addScaledVector(dir,Math.min(f,2+f*.25)).add(V(-f*1.15+Math.sin(i*7)*a*.25,-f*.36+Math.sin(i*3.1)*a*.3,-f*.95));
+      dq.copy(ship.quaternion).multiply(turn(1.57,0,0)).slerp(face.setFromEuler(new T.Euler(.95+.10*Math.sin(i*5+T1*.2),1.25+.12*Math.sin(i*2.3),.05*Math.sin(i*9),'YXZ')),ease(part(.8,4,a)));
+      iB.setMatrixAt(i,m4.compose(tmp,dq,V(1,1,1)));iF.setMatrixAt(i,m4);iP.setMatrixAt(i,m4.compose(tmp,dq,V(1,1,Math.max(.02,ease(part(.9,2.6,a))))));bp.position.setXYZ(i,tmp.x,tmp.y,tmp.z);bp.aB.setXYZ(i,tmp.x,tmp.y,tmp.z)}
+    iB.instanceMatrix.needsUpdate=iP.instanceMatrix.needsUpdate=iF.instanceMatrix.needsUpdate=bp.position.needsUpdate=bp.aB.needsUpdate=true;
+    ship.visible=iB.visible=iP.visible=iF.visible=beacons.visible=t<.82;return alt*1000}};
+}
