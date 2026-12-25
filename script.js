@@ -61,7 +61,7 @@ if(motion){
       beats.forEach((b,i)=>{const [s,e]=SPAN[i],inn=i?part(s,s+.05,p):1,off=part(e,e+.04,p),v=inn*(1-off);b.style.opacity=v;b.style.transform=`translateY(${(1-inn)*44-off*44}px)`;b.style.visibility=v>.01?'visible':'hidden'});
       gauge.style.opacity=1-part(.82,.86,p);
       // the screen on the wall becomes the real product
-      const on=part(.85,.88,p),out=ease(part(.89,.985,p)),w0=W<=900?H*.95*1.42:1290*cover,pad=parseFloat(getComputedStyle(box).left),w1=Math.min(W-2*pad,H*.72*2.21);
+      const on=part(.85,.88,p),out=ease(part(.89,.985,p)),w0=W<=900?H*.95*1.42:1290*cover,pad=parseFloat(getComputedStyle(box).left),w1=Math.min(W-2*pad,H*.72*2.16);
       ui.style.visibility=on?'visible':'hidden';ui.style.opacity=on;ui.style.width=w1+'px';ui.style.transform=`translate(-50%,-50%) scale(${(w0/w1)**(1-out)})`;
       ui.style.borderRadius=out*10+'px';ui.style.boxShadow=`0 2rem 4rem -2.4rem rgba(11,22,34,${out*.55})`;
       stage.style.setProperty('--scrim',1-part(.75,.81,p));stage.style.setProperty('--dawn',part(.88,.95,p));

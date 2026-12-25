@@ -125,7 +125,7 @@ td:last-child{font-weight:600}
   .front::after{background:linear-gradient(0deg,#030507 8%,#030507d1 38%,#03050700 68%)}
   .products article{grid-template-columns:minmax(0,1fr)}
   .ui,.still{aspect-ratio:1.42;object-fit:cover;object-position:100% 50%}
-  .products article>img:not(.still){aspect-ratio:1.2;object-fit:cover;object-position:100% 0}
+  .products article>img:not(.still){aspect-ratio:1.14;object-fit:cover;object-position:0 0}
   dl div{grid-template-columns:7.4rem minmax(0,1fr)}
   .tabs button{flex:1 1 auto}
   thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
