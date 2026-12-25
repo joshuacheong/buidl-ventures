@@ -15,8 +15,8 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vnoise(p);p=mat2(1.6
 vec3 skyCol(vec3 d){
   float y=max(d.y,0.),c=dot(normalize(d.xz+1e-5),normalize(SUN.xz));
   float w=pow(max(c*.5+.5,0.),3.);
-  vec3 low=mix(vec3(.105,.170,.330),vec3(.86,.50,.36),w*w);
-  vec3 mid=mix(vec3(.040,.098,.260),vec3(.120,.180,.385),w);
+  vec3 low=mix(vec3(.105,.170,.330),vec3(1.02,.53,.27),w*w);
+  vec3 mid=mix(vec3(.040,.098,.260),vec3(.135,.175,.330),w);
   vec3 k=mix(vec3(.008,.030,.105),mid,exp(-y*2.6));
   k=mix(k,low,exp(-y*mix(10.,9.,w)));
   return k+vec3(1.,.62,.36)*pow(max(dot(d,SUN),0.),80.)*.35;
@@ -26,9 +26,12 @@ vec3 skyCol(vec3 d){
 T.ShaderChunk.fog_pars_vertex='#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif';
 T.ShaderChunk.fog_vertex='#ifdef USE_FOG\nvFogV=transpose(mat3(viewMatrix))*mvPosition.xyz;\n#endif';
 T.ShaderChunk.fog_pars_fragment='#ifdef USE_FOG\nvarying vec3 vFogV;\nuniform float fogDensity;\n'+SKY+'\n#endif';
-T.ShaderChunk.fog_fragment='#ifdef USE_FOG\n{float d=length(vFogV);vec3 r=vFogV/d;float f=1.-exp(-d*fogDensity);gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vec3(r.x,max(r.y,.012),r.z))*(.86+.14*f*f),f);}\n#endif';
-export const HAZE=1/8200;
-export const HAZEGLSL=`vec3 haze(vec3 c,vec3 v){float d=length(v),f=1.-exp(-d*${HAZE.toFixed(8)});vec3 r=v/d;return mix(c,skyCol(vec3(r.x,max(r.y,.012),r.z))*(.86+.14*f*f),f+(1.-f)*smoothstep(9000.,14500.,d));}`;
+T.ShaderChunk.fog_fragment='#ifdef USE_FOG\n{float d=length(vFogV);vec3 r=vFogV/d;float f=1.-exp(-d*fogDensity);f+=(1.-f)*smoothstep(4500.,13500.,d);gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vec3(r.x,max(r.y,.003),r.z))*(.86+.14*f*f),f);}\n#endif';
+export const HAZE=1/10000;
+export const HAZEGLSL=`vec3 haze(vec3 c,vec3 v){float d=length(v),f=1.-exp(-d*${HAZE.toFixed(8)});f+=(1.-f)*smoothstep(4500.,13500.,d);vec3 r=v/d;return mix(c,skyCol(vec3(r.x,max(r.y,.003),r.z))*(.86+.14*f*f),f);}`;
+
+// the same haze worked out per corner, for things small or far enough that nobody can tell
+export const HAZEV=HAZEGLSL.replace('vec3 haze(vec3 c,vec3 v)','vec4 hazeAt(vec3 v)').replace('return mix(c,','return vec4(').replace('*(.86+.14*f*f),f)','*(.86+.14*f*f),f)');
 
 export const std=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.5,metalness:0,...o});
 export const mesh=(g,m,p,parent,r)=>{const o=new T.Mesh(g,m);if(p)o.position.set(...p);if(r)o.rotation.set(...r);parent&&parent.add(o);return o};

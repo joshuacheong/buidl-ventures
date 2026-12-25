@@ -45,9 +45,9 @@ export function makeSpace(load){
   // ---- the ship, 50 metres of stainless steel, nose towards +Y
   const ship=new T.Group();near.add(ship);
   const canvas=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t};
-  const skin=canvas(1024,1024,(x,w,h)=>{x.fillStyle='#d5d9de';x.fillRect(0,0,w,h);for(let j=0;j<27;j++){const y=j*h/27;for(let i=0;i<8;i++){const v=208+rnd(9)|0;x.fillStyle=`rgb(${v},${v+3},${v+7})`;x.fillRect((i+(j%2)*.5)*w/8,y,w/8,h/27)}x.fillStyle='#9aa1a8';x.fillRect(0,y,w,1)}
+  const hi=Math.min(screen.width,screen.height)<700?1024:2048,skin=canvas(hi,hi,(x,w,h)=>{x.fillStyle='#d5d9de';x.fillRect(0,0,w,h);for(let j=0;j<27;j++){const y=j*h/27;for(let i=0;i<8;i++){const v=208+rnd(9)|0;x.fillStyle=`rgb(${v},${v+3},${v+7})`;x.fillRect((i+(j%2)*.5)*w/8,y,w/8,h/27)}x.fillStyle='#9aa1a8';x.fillRect(0,y,w,1)}
     // dark heat tiles on the belly
-    const T0=w*.5;for(let j=0;j<150;j++)for(let i=0;i<72;i++){const v=17+rnd(13)|0;x.fillStyle=`rgb(${v},${v},${v+2})`;x.fillRect(T0+i*w*.5/72,j*h/150,w*.5/72-1,h/150-1)}
+    const T0=w*.5;x.fillStyle='#090a0b';x.fillRect(T0,0,w*.5,h);for(let j=0;j<230;j++)for(let i=0;i<72;i++){const v=20+rnd(11)|0;x.fillStyle=`rgb(${v},${v},${v+2})`;x.fillRect(T0+(i+(j%2)*.5)*w*.5/72,j*h/230,w*.5/72-1,h/230-1)}
     x.fillStyle='#0a0b0c';x.fillRect(T0-3,0,3,h)});skin.colorSpace=T.SRGBColorSpace;
   const rough=canvas(1024,1024,(x,w,h)=>{x.fillStyle='rgb(0,72,255)';x.fillRect(0,0,w,h);for(let i=0;i<2600;i++){x.fillStyle=`rgba(0,${50+rnd(90)|0},255,.16)`;x.fillRect(rnd(w*.5),rnd(h),rnd(4,90),rnd(1,14))}x.fillStyle='rgb(0,150,0)';x.fillRect(w*.5,0,w*.5,h);
     for(let j=0;j<27;j++){x.fillStyle='rgb(0,130,210)';x.fillRect(0,j*h/27,w*.5,3)}});
@@ -56,8 +56,8 @@ export function makeSpace(load){
   const body=new T.LatheGeometry(prof,128,-Math.PI/2);{const u=body.attributes.uv,p=body.attributes.position;for(let i=0;i<u.count;i++)u.setY(i,p.getY(i)/50.2)}
   mesh(body,steel,null,ship);
   // the belly faces local -X after the texture split; flaps sit on the split
-  const flap=(pts,x,y,s)=>{const f=new T.Shape(pts.map(p=>new T.Vector2(p[0]*s,p[1])));const ge=new T.ExtrudeGeometry(f,{depth:.5,bevelEnabled:true,bevelSize:.12,bevelThickness:.12,bevelSegments:2});ge.translate(0,0,-.25);
-    const G=new T.Group();mesh(ge,plain,null,G);mesh(ge,tile,[0,0,-.22],G);G.position.set(0,y,0);G.userData.x=x*s;const h=new T.Group();h.add(G);G.position.x=x*s;ship.add(h);mesh(cyl(.38,.38,Math.abs(pts[2][1]-pts[0][1])*.8,16),plain,[x*s*.985,y+Math.abs(pts[2][1])*.46,0],ship);return G};
+  const flap=(pts,x,y,s)=>{const f=new T.Shape(pts.map(p=>new T.Vector2(p[0]*s,p[1])));const ge=new T.ExtrudeGeometry(f,{depth:.14,bevelEnabled:true,bevelSize:.16,bevelThickness:.10,bevelSegments:4});ge.translate(0,0,-.07);
+    const G=new T.Group();mesh(ge,plain,null,G);mesh(ge,tile,[0,0,-.12],G);G.position.set(0,y,0);G.userData.x=x*s;const h=new T.Group();h.add(G);G.position.x=x*s;ship.add(h);mesh(cyl(.38,.38,Math.abs(pts[2][1]-pts[0][1])*.8,16),plain,[x*s*.985,y+Math.abs(pts[2][1])*.46,0],ship);return G};
   const flaps=[flap([[0,0],[4.6,.6],[4.6,7.2],[0,11.5]],4.3,.8,1),flap([[0,0],[4.6,.6],[4.6,7.2],[0,11.5]],4.3,.8,-1),flap([[0,0],[2.6,1],[2.3,4.6],[0,6.8]],3.95,37.2,1),flap([[0,0],[2.6,1],[2.3,4.6],[0,6.8]],3.95,37.2,-1)];
   // engines
   const bell=(r,h)=>new T.LatheGeometry([[.28,1],[.34,.85],[.55,.6],[.78,.3],[.95,.08],[1,0],[.94,0],[.7,.3],[.3,.8]].map(p=>new T.Vector2(p[0]*r,p[1]*h)),40);
@@ -72,7 +72,7 @@ export function makeSpace(load){
   // ---- satellites
   const cell=canvas(512,256,(x,w,h)=>{x.fillStyle='#0a1428';x.fillRect(0,0,w,h);for(let i=0;i<16;i++)for(let j=0;j<6;j++){const v=rnd();x.fillStyle=`rgb(${22+v*14},${38+v*20},${70+v*36})`;x.fillRect(i*w/16+2,j*h/6+2,w/16-4,h/6-4)}});cell.colorSpace=T.SRGBColorSpace;
   const sat=new T.Group(),pan=new T.MeshStandardMaterial({map:cell,metalness:.6,roughness:.6,envMapIntensity:.6,emissive:'#a9bce6',emissiveMap:cell,emissiveIntensity:1.5}),bus=std('#dfe3e8',{metalness:.7,roughness:.5,envMapIntensity:.7,emissive:'#5a6068',emissiveIntensity:.5}),gold=std('#c99a4a',{metalness:1,roughness:.32});
-  const SATS=4,geoBus=merge([[box(4.1,.24,2.7)],[box(3.7,.1,.5),[0,-.17,.7]],[box(3.7,.1,.5),[0,-.17,-.1]],[box(.5,.4,.5),[1.5,.3,-.9]],[cyl(.32,.2,.3,20),[-1.4,.27,-.8]],[cyl(.32,.2,.3,20),[-.5,.27,-.8]],[box(.12,.12,1.2),[0,0,-1.9]],[box(.12,.12,1.2),[0,0,1.9]]]);
+  const SATS=3,geoBus=merge([[box(4.1,.24,2.7)],[box(3.7,.1,.5),[0,-.17,.7]],[box(3.7,.1,.5),[0,-.17,-.1]],[box(.5,.4,.5),[1.5,.3,-.9]],[cyl(.32,.2,.3,20),[-1.4,.27,-.8]],[cyl(.32,.2,.3,20),[-.5,.27,-.8]],[box(.12,.12,1.2),[0,0,-1.9]],[box(.12,.12,1.2),[0,0,1.9]]]);
   const geoPan=merge([[box(3.7,.05,8.2),[0,.05,6.6]],[box(3.7,.05,8.2),[0,.05,-6.6]]]);
   const geoFoil=merge([[box(1.2,.3,1.2),[.6,.25,.5]],[cyl(.09,.09,.9,10),[-1.7,.5,.9]]]);
   const iB=new T.InstancedMesh(geoBus,bus,SATS),iP=new T.InstancedMesh(geoPan,pan,SATS),iF=new T.InstancedMesh(geoFoil,gold,SATS);for(const i of[iB,iP,iF]){i.frustumCulled=false;near.add(i)}
@@ -91,7 +91,8 @@ export function makeSpace(load){
   const orbit=path([[0,-10.5,101.2,550,-.07,-.27,.06],[.3,-8.8,101.8,535,-.02,-.34,.05],[.55,-5.6,102.6,470,.02,-.52,0],[.78,-2.2,103.35,300,0,-.92,0],[1,.55,103.79,60,0,-1.25,0]]);
   // the camera beside the ship, in metres
   const beside=path([[0,-3,6,74],[.3,3,10,60],[.55,16,26,42],[.75,42,64,16],[1,80,140,-40]]);
-  const sx=V(),sy=V(),sz=V(),m4=new T.Matrix4(),dq=new T.Quaternion(),face=new T.Quaternion();
+  const LINE=[[-36,-7,-42],[-98,-12,-128],[-205,-22,-262]],TALL=[[-24,2,-128],[-66,6,-262],[-126,12,-400]],bp=beacons.geometry.attributes;
+  const sx=V(),sy=V(),sz=V(),m4=new T.Matrix4(),dq=new T.Quaternion();
   return {earth,near,camE,camN,frame(t,asp,fov,tall){
     const [,la,lo,alt,yaw,pitch,roll]=orbit(t);
     const p=at(la,lo,R+alt);up.copy(p).normalize();const north=V(0,1,0).addScaledVector(up,-up.y).normalize(),east=V().crossVectors(north,up);
@@ -108,12 +109,10 @@ export function makeSpace(load){
     // the ship hangs to the right of the headline, nose towards the horizon
     sy.set(-.66,.14+Math.sin(T1*.13)*.012,-.80).normalize();sz.set(.35,.92,-.05).addScaledVector(sy,-sz.dot(sy)).normalize();sx.crossVectors(sy,sz);ship.quaternion.setFromRotationMatrix(m4.makeBasis(sx,sy,sz));ship.position.set(37,-8,8);
     flaps.forEach((f,i)=>f.rotation.y=(i%2?-1:1)*(.28+.10*Math.sin(T1*.5+i)));
-    // satellites leave the slot one after another and open their panels
-    ship.updateMatrixWorld();const slot=V(0,33.6,5).applyMatrix4(ship.matrixWorld),dir=V(0,.12,1).transformDirection(ship.matrixWorld),bp=beacons.geometry.attributes;
-    for(let i=0;i<SATS;i++){const a=((i*3.1+1.4+T1*.05)%12.4),gone=ease(part(12.3,11.2,a))*ease(part(.0,.5,a)),f=Math.pow(a,1.55)*2.6;
-      tmp.copy(slot).addScaledVector(dir,Math.min(f,2+f*.25)).add(V(-f*1.15+Math.sin(i*7)*a*.25,-f*.36+Math.sin(i*3.1)*a*.3,-f*.95));
-      dq.copy(ship.quaternion).multiply(turn(1.57,0,0)).slerp(face.setFromEuler(new T.Euler(.95+.10*Math.sin(i*5+T1*.2),1.25+.12*Math.sin(i*2.3),.05*Math.sin(i*9),'YXZ')),ease(part(.8,4,a)));
-      iB.setMatrixAt(i,m4.compose(tmp,dq,V(gone,gone,gone)));iF.setMatrixAt(i,m4);iP.setMatrixAt(i,m4.compose(tmp,dq,V(gone,gone,gone*Math.max(.001,ease(part(.9,2.6,a))))));bp.position.setXYZ(i,tmp.x,tmp.y,tmp.z);bp.aB.setXYZ(i,tmp.x,tmp.y,tmp.z)}
+    // three satellites fly in line, far beyond the ship and never near it
+    for(let i=0;i<SATS;i++){const[a,b,c]=(tall?TALL:LINE)[i];tmp.set(a+Math.sin(T1*.05+i)*1.2,b+Math.sin(T1*.07+i*2.1)*.5,c);
+      dq.setFromEuler(e.set(.62+.05*Math.sin(i*5+T1*.11),.95+.06*Math.sin(i*2.3+T1*.08),.10,'YXZ'));m4.compose(tmp,dq,sx.set(1,1,1));
+      iB.setMatrixAt(i,m4);iF.setMatrixAt(i,m4);iP.setMatrixAt(i,m4);bp.position.setXYZ(i,tmp.x,tmp.y,tmp.z);bp.aB.setXYZ(i,tmp.x,tmp.y,tmp.z)}
     iB.instanceMatrix.needsUpdate=iP.instanceMatrix.needsUpdate=iF.instanceMatrix.needsUpdate=bp.position.needsUpdate=bp.aB.needsUpdate=true;
     ship.visible=iB.visible=iP.visible=iF.visible=beacons.visible=t<.82;return alt*1000}};
 }

@@ -7,7 +7,7 @@ const G={};const geo=(k,f)=>G[k]||(G[k]=f());
 const soft=(w,h,d,r=.03)=>{const s=new T.Shape(),a=w/2-r,b=h/2-r;s.moveTo(-a,-b);s.lineTo(a,-b);s.lineTo(a,b);s.lineTo(-a,b);const g=new T.ExtrudeGeometry(s,{depth:Math.max(.001,d-2*r),bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:3});g.translate(0,0,-(d-2*r)/2);return g};
 const cap=(r,l)=>new T.CapsuleGeometry(r,l,8,20);
 
-export function makeRoom(load,pm,shot){
+export function makeRoom(load,pm,shot,small){
   const scene=new T.Scene(),R=new T.Group(),cam=new T.PerspectiveCamera(40,1,.05,300);scene.add(R);R.position.set(HERO.face[0],HERO.floor,HERO.face[1]);R.rotation.y=HERO.rot;scene.environmentRotation.y=HERO.rot;
   const shell=std('#e4e8ee',{roughness:.28,metalness:.05}),joint=std('#23272d',{roughness:.42,metalness:.6}),visor=std('#050608',{roughness:.08,metalness:.4}),accent=std('#ff8a3c',{roughness:.4}),alu=std('#aab2bc',{metalness:.9,roughness:.32}),lampB=new T.MeshBasicMaterial({color:new T.Color(1.6,3.2,4.6)}),lampW=new T.MeshBasicMaterial({color:new T.Color(5,4.7,4.2)}),lampO=new T.MeshBasicMaterial({color:new T.Color(5,2.1,.6)});
   const m=(g,mt,p,par,r)=>{const o=mesh(g,mt,p,par,r);o.castShadow=o.receiveShadow=true;return o};
@@ -98,7 +98,7 @@ export function makeRoom(load,pm,shot){
   const env=new T.Scene();{const e=(c,p,s)=>{const o=mesh(box(1,1,1),new T.MeshBasicMaterial({color:new T.Color(...c)}),p,env);o.scale.set(...s)};env.background=new T.Color(.055,.062,.075);for(const x of[-10.5,-5.4,-1.75,1.75,5.4,10.5])e([13,12,10.5],[x,6,0],[.5,.1,24]);e([.10,.11,.13],[0,-3,0],[40,.1,40]);e([.45,.30,.42],[0,1.5,17],[34,6,.1]);e([1.6,.8,.3],[0,3,-17],[12,.2,.1])}
   scene.environment=pm.fromScene(env,.015).texture;scene.environmentIntensity=.85;
   scene.add(new T.HemisphereLight('#cfdcf2','#4a4038',.55));
-  const spot=new T.DirectionalLight('#fff1dc',1.9);R.add(spot,spot.target);spot.position.set(4,16,-6);spot.target.position.set(0,0,-13);spot.castShadow=true;spot.shadow.mapSize.set(2048,2048);Object.assign(spot.shadow.camera,{left:-12,right:12,top:16,bottom:-16,near:1,far:36});spot.shadow.bias=-.0006;spot.shadow.normalBias=.02;spot.shadow.radius=5;
+  const spot=new T.DirectionalLight('#fff1dc',1.9);R.add(spot,spot.target);spot.position.set(4,16,-6);spot.target.position.set(0,0,-13);spot.castShadow=true;spot.shadow.mapSize.set(small?1024:2048,small?1024:2048);Object.assign(spot.shadow.camera,{left:-12,right:12,top:16,bottom:-16,near:1,far:36});spot.shadow.bias=-.0006;spot.shadow.normalBias=.02;spot.shadow.radius=5;
 
   const way=path([[0,0,2.7,2,2.6,-90],[.2,.12,2.35,-4.5,2.2,-60],[.42,-.10,1.95,-11.5,1.7,-30],[.62,0,1.95,-16.6,1.75,SZ],[.80,0,2.12,-19.4,2.12,SZ],[1,0,2.15,-21,2.15,SZ]]);
   const p0=V(),mt=new T.Matrix4(),lx=V(),ly=V(),lz=V();
@@ -118,10 +118,16 @@ export function makeRoom(load,pm,shot){
     const a=sparks.geometry.attributes,on=t<.34;sparks.visible=on;if(on)for(let i=0;i<40;i++){const s=i%2?1:-1,x=s*.95+Math.sin(T1*.8+s)*.12,z=SZ+.85;a.position.setXYZ(i,x,1.1,z);a.aB.setXYZ(i,x+Math.sin(i*12.9)*.5,1.1+Math.abs(Math.sin(i*7.3))*.5-.12,z+Math.cos(i*4.1)*.45)}a.position.needsUpdate=a.aB.needsUpdate=true;
   };
   const shape=tall=>{const as=tall?1.42:AS;W=tall?3.6:SW;HH=W/as;face.scale.set(W,HH,1);frame.scale.set(W+.09,HH+.09,.07);edge.scale.set(W+.13,HH+.13,.02);const k=as/AS;tx.repeat.set(k,1);tx.offset.set(1-k,0)};
+  // Everything that repeats (arm parts, robot limbs, crates) is drawn in one go per shape instead of one by one.
+  const packs=new Map(),same=g=>/^(Box|Cylinder|Sphere)Geometry$/.test(g.type)&&!g.userData.moved?g.type+JSON.stringify(g.parameters):g.uuid;
+  R.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||[fl,face,frame,edge].includes(o))return;const k=[same(o.geometry),o.material.uuid,o.castShadow].join();packs.has(k)||packs.set(k,[]);packs.get(k).push(o)});
+  const batches=[];
   let was=null;
   const flip=new T.Group();scene.add(flip);flip.matrixAutoUpdate=false;flip.add(R);
-  return {scene,cam,mirror,flip(on){flip.matrix.makeScale(1,on?-1:1,1);if(on)flip.matrix.setPosition(0,2*HERO.floor,0);flip.matrixWorldNeedsUpdate=true;fl.visible=!on;scene.updateMatrixWorld(true)},look(c,t){if(was===null)shape(was=c.aspect<1);animate(t,time.value)},
-    frame(t,asp,fov,tall){if(was!==tall)shape(was=tall);const k=way(t);animate(t,time.value);
+  for(const l of packs.values()){if(l.length<2)continue;const o=new T.InstancedMesh(l[0].geometry,l[0].material,l.length);o.castShadow=l[0].castShadow;o.receiveShadow=l[0].receiveShadow;o.frustumCulled=false;flip.add(o);l.forEach(c=>c.layers.set(31));batches.push([o,l])}
+  const none=new T.Matrix4().makeScale(0,0,0),sync=()=>{scene.updateMatrixWorld(true);for(const[o,l]of batches){for(let i=0;i<l.length;i++)o.setMatrixAt(i,l[i].visible?l[i].matrixWorld:none);o.instanceMatrix.needsUpdate=true}};
+  return {scene,cam,mirror,flip(on){flip.matrix.makeScale(1,on?-1:1,1);if(on)flip.matrix.setPosition(0,2*HERO.floor,0);flip.matrixWorldNeedsUpdate=true;fl.visible=!on;scene.updateMatrixWorld(true)},shadow:spot.shadow,look(c,t){if(was===null)shape(was=c.aspect<1);animate(t,time.value);sync()},
+    frame(t,asp,fov,tall){if(was!==tall)shape(was=tall);const k=way(t);animate(t,time.value);sync();
       // stop where the screen exactly fills the width
       const end=SZ+W/(2*Math.tan(fov*Math.PI/360)*asp)*(tall?1.12:1.0)+.041,q=ease(part(.58,.97,t)),z=lerp(k[3],end,q);
       p0.set(k[1],lerp(k[2],2.15,q),z);cam.position.copy(R.localToWorld(p0));p0.set(0,lerp(k[4],2.15,q),Math.min(k[5],z-1));cam.up.set(0,1,0);cam.lookAt(R.localToWorld(p0));cam.fov=fov;cam.aspect=asp;cam.updateProjectionMatrix();cam.updateMatrixWorld();return z-SZ},
