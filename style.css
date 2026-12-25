@@ -37,7 +37,7 @@ body::after{content:"";position:fixed;z-index:30;inset:0;pointer-events:none;bac
 .beat+.beat{display:none}
 .gauge{display:none}
 .ui{display:none}
-.motion .film{height:640vh}
+.motion .film{height:740vh}
 .motion .film .stage{position:sticky;top:0}
 .motion .film canvas{display:block;opacity:0;transition:opacity .7s}
 .motion .live canvas{opacity:1}

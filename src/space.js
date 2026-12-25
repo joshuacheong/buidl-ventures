@@ -72,7 +72,7 @@ export function makeSpace(load){
   // ---- satellites
   const cell=canvas(512,256,(x,w,h)=>{x.fillStyle='#0a1428';x.fillRect(0,0,w,h);for(let i=0;i<16;i++)for(let j=0;j<6;j++){const v=rnd();x.fillStyle=`rgb(${22+v*14},${38+v*20},${70+v*36})`;x.fillRect(i*w/16+2,j*h/6+2,w/16-4,h/6-4)}});cell.colorSpace=T.SRGBColorSpace;
   const sat=new T.Group(),pan=new T.MeshStandardMaterial({map:cell,metalness:.6,roughness:.6,envMapIntensity:.6,emissive:'#a9bce6',emissiveMap:cell,emissiveIntensity:1.5}),bus=std('#dfe3e8',{metalness:.7,roughness:.5,envMapIntensity:.7,emissive:'#5a6068',emissiveIntensity:.5}),gold=std('#c99a4a',{metalness:1,roughness:.32});
-  const SATS=16,geoBus=merge([[box(4.1,.24,2.7)],[box(3.7,.1,.5),[0,-.17,.7]],[box(3.7,.1,.5),[0,-.17,-.1]],[box(.5,.4,.5),[1.5,.3,-.9]],[cyl(.32,.2,.3,20),[-1.4,.27,-.8]],[cyl(.32,.2,.3,20),[-.5,.27,-.8]],[box(.12,.12,1.2),[0,0,-1.9]],[box(.12,.12,1.2),[0,0,1.9]]]);
+  const SATS=4,geoBus=merge([[box(4.1,.24,2.7)],[box(3.7,.1,.5),[0,-.17,.7]],[box(3.7,.1,.5),[0,-.17,-.1]],[box(.5,.4,.5),[1.5,.3,-.9]],[cyl(.32,.2,.3,20),[-1.4,.27,-.8]],[cyl(.32,.2,.3,20),[-.5,.27,-.8]],[box(.12,.12,1.2),[0,0,-1.9]],[box(.12,.12,1.2),[0,0,1.9]]]);
   const geoPan=merge([[box(3.7,.05,8.2),[0,.05,6.6]],[box(3.7,.05,8.2),[0,.05,-6.6]]]);
   const geoFoil=merge([[box(1.2,.3,1.2),[.6,.25,.5]],[cyl(.09,.09,.9,10),[-1.7,.5,.9]]]);
   const iB=new T.InstancedMesh(geoBus,bus,SATS),iP=new T.InstancedMesh(geoPan,pan,SATS),iF=new T.InstancedMesh(geoFoil,gold,SATS);for(const i of[iB,iP,iF]){i.frustumCulled=false;near.add(i)}
@@ -110,10 +110,10 @@ export function makeSpace(load){
     flaps.forEach((f,i)=>f.rotation.y=(i%2?-1:1)*(.28+.10*Math.sin(T1*.5+i)));
     // satellites leave the slot one after another and open their panels
     ship.updateMatrixWorld();const slot=V(0,33.6,5).applyMatrix4(ship.matrixWorld),dir=V(0,.12,1).transformDirection(ship.matrixWorld),bp=beacons.geometry.attributes;
-    for(let i=0;i<SATS;i++){const a=((i+T1*.045)%SATS),f=Math.pow(a,1.55)*2.6;
+    for(let i=0;i<SATS;i++){const a=((i*3.1+1.4+T1*.05)%12.4),gone=ease(part(12.3,11.2,a))*ease(part(.0,.5,a)),f=Math.pow(a,1.55)*2.6;
       tmp.copy(slot).addScaledVector(dir,Math.min(f,2+f*.25)).add(V(-f*1.15+Math.sin(i*7)*a*.25,-f*.36+Math.sin(i*3.1)*a*.3,-f*.95));
       dq.copy(ship.quaternion).multiply(turn(1.57,0,0)).slerp(face.setFromEuler(new T.Euler(.95+.10*Math.sin(i*5+T1*.2),1.25+.12*Math.sin(i*2.3),.05*Math.sin(i*9),'YXZ')),ease(part(.8,4,a)));
-      iB.setMatrixAt(i,m4.compose(tmp,dq,V(1,1,1)));iF.setMatrixAt(i,m4);iP.setMatrixAt(i,m4.compose(tmp,dq,V(1,1,Math.max(.02,ease(part(.9,2.6,a))))));bp.position.setXYZ(i,tmp.x,tmp.y,tmp.z);bp.aB.setXYZ(i,tmp.x,tmp.y,tmp.z)}
+      iB.setMatrixAt(i,m4.compose(tmp,dq,V(gone,gone,gone)));iF.setMatrixAt(i,m4);iP.setMatrixAt(i,m4.compose(tmp,dq,V(gone,gone,gone*Math.max(.001,ease(part(.9,2.6,a))))));bp.position.setXYZ(i,tmp.x,tmp.y,tmp.z);bp.aB.setXYZ(i,tmp.x,tmp.y,tmp.z)}
     iB.instanceMatrix.needsUpdate=iP.instanceMatrix.needsUpdate=iF.instanceMatrix.needsUpdate=bp.position.needsUpdate=bp.aB.needsUpdate=true;
     ship.visible=iB.visible=iP.visible=iF.visible=beacons.visible=t<.82;return alt*1000}};
 }

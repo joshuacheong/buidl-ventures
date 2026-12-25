@@ -8,7 +8,7 @@ const soft=(w,h,d,r=.03)=>{const s=new T.Shape(),a=w/2-r,b=h/2-r;s.moveTo(-a,-b)
 const cap=(r,l)=>new T.CapsuleGeometry(r,l,8,20);
 
 export function makeRoom(load,pm,shot){
-  const scene=new T.Scene(),R=new T.Group(),cam=new T.PerspectiveCamera(40,1,.05,300);scene.add(R);R.position.set(HERO.face,HERO.floor,HERO.z);R.rotation.y=Math.PI/2;
+  const scene=new T.Scene(),R=new T.Group(),cam=new T.PerspectiveCamera(40,1,.05,300);scene.add(R);R.position.set(HERO.face[0],HERO.floor,HERO.face[1]);R.rotation.y=HERO.rot;scene.environmentRotation.y=HERO.rot;
   const shell=std('#e4e8ee',{roughness:.28,metalness:.05}),joint=std('#23272d',{roughness:.42,metalness:.6}),visor=std('#050608',{roughness:.08,metalness:.4}),accent=std('#ff8a3c',{roughness:.4}),alu=std('#aab2bc',{metalness:.9,roughness:.32}),lampB=new T.MeshBasicMaterial({color:new T.Color(1.6,3.2,4.6)}),lampW=new T.MeshBasicMaterial({color:new T.Color(5,4.7,4.2)}),lampO=new T.MeshBasicMaterial({color:new T.Color(5,2.1,.6)});
   const m=(g,mt,p,par,r)=>{const o=mesh(g,mt,p,par,r);o.castShadow=o.receiveShadow=true;return o};
 

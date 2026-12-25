@@ -25,19 +25,19 @@ if(!motion){const f=()=>bar.classList.toggle('day',header());addEventListener('s
 
 if(motion){
   const film=$('.film'),stage=$('.film .stage'),cv=$('.film canvas'),beats=$$('.beat'),box=$('.beats'),ui=$('.ui'),gauge=$('.gauge'),read=$('.gauge b');
-  let W,H,pos=scrollY,raf=0,flight=null,ratio=1;
+  let W,H,pos=scrollY,speed=0,then=0,raf=0,flight=null;
   const metres=d=>d>=1e4?Math.round(d/1e3).toLocaleString('en')+' km':d>=1e3?(d/1e3).toFixed(1)+' km':d>=100?Math.round(d/10)*10+' m':Math.round(d)+' m';
-  const size=()=>{W=innerWidth;H=stage.clientHeight;if(flight)flight.size(W,H,Math.min(devicePixelRatio||1,W>900?1.5:2)*ratio)};
+  const size=()=>{W=innerWidth;H=stage.clientHeight;if(flight)flight.size(W,H,Math.min(devicePixelRatio||1,W>900?1.5:1.75))};
   // the flight is drawn live. It loads after the first paint, over a still of its first moment.
   const FLY=.84;let last=0,slow=0;
   const fly=p=>{
     const t=clamp(p/FLY),now=performance.now(),m=flight.render(t,now/1000);read.textContent=metres(m);
     // a slower machine gets fewer pixels rather than fewer frames
-    const dt=now-last;last=now;if(dt<400){if(dt>24)slow++;else if(slow)slow-=.5;if(slow>24&&ratio>.45){ratio*=.8;slow=0;if(ratio<.7)flight.lowPower();size()}}
+    const dt=now-last;last=now;if(dt<400){if(dt>24)slow++;else if(slow)slow-=.5;if(slow>30&&flight.quality>.45){flight.quality*=.85;slow=0;if(flight.quality<.6)flight.lowPower()}}
   };
   const start=async()=>{
     try{
-      const {createFlight}=await import('./flight.js?v=4');const f=await createFlight(cv,{screen:'media/petawork-front-desk.webp'});
+      const {createFlight}=await import('./flight.js?v=5');const f=await createFlight(cv,{screen:'media/petawork-front-desk.webp'});
       flight=f;size();await f.ready;f.render(clamp(pos/(film.offsetHeight-H)/FLY),performance.now()/1000);stage.classList.add('live');wake();
       await new Promise(r=>setTimeout(r,60));await f.build();wake();
     }catch(e){flight=null;stage.classList.remove('live');gauge.hidden=true}
@@ -68,9 +68,10 @@ if(motion){
     imgs.forEach((im,i)=>{const t=clamp((-(f+i*H)+H)/(2*H));im.style.transform=`scale(${1.22-.22*t})`;im.style.opacity=1-.75*part(H*.1,H,-(f+i*H))});
   };
   // keeps running while the flight is on screen, because its robots, ships and traffic move by themselves
-  const tick=()=>{const d=scrollY-pos;pos+=d*.2;if(Math.abs(d)<.4)pos=scrollY;draw();const alive=flight&&!document.hidden&&scrollY<film.offsetTop+film.offsetHeight;raf=pos===scrollY&&!alive?0:requestAnimationFrame(tick)};
-  const wake=()=>{if(!raf)raf=requestAnimationFrame(tick)};
-  addEventListener('scroll',wake,{passive:true});addEventListener('resize',()=>{size();draw()});
+  // the camera follows the scroll like a weight on a soft spring, at the same pace on every screen
+  const tick=now=>{const dt=Math.min(.05,(now-then)/1000||.016),k=15;then=now;for(let i=0;i<4;i++){speed+=((scrollY-pos)*k*k-2*k*speed)*dt/4;pos+=speed*dt/4}if(Math.abs(scrollY-pos)<.4&&Math.abs(speed)<4){pos=scrollY;speed=0}draw();const alive=flight&&!document.hidden&&scrollY<film.offsetTop+film.offsetHeight;raf=pos===scrollY&&!alive?0:requestAnimationFrame(tick)};
+  const wake=()=>{if(!raf){then=0;raf=requestAnimationFrame(tick)}};
+  addEventListener('scroll',wake,{passive:true});addEventListener('resize',()=>{if(innerWidth!==W||stage.clientHeight!==H){size();draw()}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
   size();draw();requestAnimationFrame(()=>setTimeout(start));
 }

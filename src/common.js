@@ -14,21 +14,21 @@ float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vnoise(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
 vec3 skyCol(vec3 d){
   float y=max(d.y,0.),c=dot(normalize(d.xz+1e-5),normalize(SUN.xz));
-  float w=pow(max(c,0.),4.);
-  vec3 low=mix(vec3(.075,.105,.20),mix(vec3(.20,.115,.22),vec3(1.02,.36,.12),w),smoothstep(-.5,1.,c));
-  vec3 mid=mix(vec3(.030,.058,.14),vec3(.15,.11,.24),w);
-  vec3 k=mix(vec3(.006,.015,.046),mid,exp(-y*3.2));
-  k=mix(k,low,exp(-y*mix(13.,8.,w)));
-  return k+vec3(1.,.55,.25)*pow(max(dot(d,SUN),0.),90.)*.9;
+  float w=pow(max(c*.5+.5,0.),3.);
+  vec3 low=mix(vec3(.105,.170,.330),vec3(.86,.50,.36),w*w);
+  vec3 mid=mix(vec3(.040,.098,.260),vec3(.120,.180,.385),w);
+  vec3 k=mix(vec3(.008,.030,.105),mid,exp(-y*2.6));
+  k=mix(k,low,exp(-y*mix(10.,9.,w)));
+  return k+vec3(1.,.62,.36)*pow(max(dot(d,SUN),0.),80.)*.35;
 }`;
 
 // The haze takes the colour of the sky behind it, so distance glows towards the sunset.
 T.ShaderChunk.fog_pars_vertex='#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif';
 T.ShaderChunk.fog_vertex='#ifdef USE_FOG\nvFogV=transpose(mat3(viewMatrix))*mvPosition.xyz;\n#endif';
 T.ShaderChunk.fog_pars_fragment='#ifdef USE_FOG\nvarying vec3 vFogV;\nuniform float fogDensity;\n'+SKY+'\n#endif';
-T.ShaderChunk.fog_fragment='#ifdef USE_FOG\n{float d=length(vFogV);vec3 r=vFogV/d;float f=1.-exp(-d*fogDensity);gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vec3(r.x,max(r.y,.012),r.z))*(.72+.28*f*f),f);}\n#endif';
+T.ShaderChunk.fog_fragment='#ifdef USE_FOG\n{float d=length(vFogV);vec3 r=vFogV/d;float f=1.-exp(-d*fogDensity);gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vec3(r.x,max(r.y,.012),r.z))*(.86+.14*f*f),f);}\n#endif';
 export const HAZE=1/8200;
-export const HAZEGLSL=`vec3 haze(vec3 c,vec3 v){float d=length(v),f=1.-exp(-d*${HAZE.toFixed(8)});vec3 r=v/d;return mix(c,skyCol(vec3(r.x,max(r.y,.012),r.z))*(.72+.28*f*f),f+(1.-f)*smoothstep(9000.,14500.,d));}`;
+export const HAZEGLSL=`vec3 haze(vec3 c,vec3 v){float d=length(v),f=1.-exp(-d*${HAZE.toFixed(8)});vec3 r=v/d;return mix(c,skyCol(vec3(r.x,max(r.y,.012),r.z))*(.86+.14*f*f),f+(1.-f)*smoothstep(9000.,14500.,d));}`;
 
 export const std=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.5,metalness:0,...o});
 export const mesh=(g,m,p,parent,r)=>{const o=new T.Mesh(g,m);if(p)o.position.set(...p);if(r)o.rotation.set(...r);parent&&parent.add(o);return o};
