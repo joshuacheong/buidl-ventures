@@ -24,7 +24,7 @@ export function makeSpace(load){
       vec3 moon=vec3(.10,.17,.34)*.62;
       vec3 c=l*(vec3(1.3,1.2,1.05)*day*2.+moon)+sea*pow(max(dot(n,h),0.),60.)*vec3(1.,.72,.45)*1.4*smoothstep(-.02,.2,d);
       c*=1.-.55*sh*day;c=mix(c,vec3(1.,.93,.86)*day*1.5+moon*.8,cl*.85);
-      c+=vec3(1.,.55,.22)*pow(li,2.4)*1.1*(1.-day)*(1.-cl*.75);
+      c+=vec3(1.,.55,.22)*pow(li,2.4)*.55*(1.-day)*(1.-cl*.75);
       c+=air(n,v,uS);gl_FragColor=vec4(c,1.);}`});
   mesh(g,em,null,earth);
   // the ocean and atmosphere beyond the map
@@ -37,7 +37,7 @@ export function makeSpace(load){
       vec3 c=mix(vec3(.03,.12,.5),vec3(.45,.75,1.6),smoothstep(-.2,.3,d));c=mix(c,vec3(1.7,.75,.32),exp(-abs(d+.02)*9.)*exp(-h*5.)*.75);
       gl_FragColor=vec4(c*a*(.14+1.5*smoothstep(-.35,.15,d)),1.);}`}),null,earth);
   {const b=Uint8Array.from(atob(CITIES),c=>c.charCodeAt(0)),d=new DataView(b.buffer),l=[];for(let i=0;i<b.length;i+=5){const s=b[i+4]/255,lo=d.getInt16(i,true)/200,la=d.getInt16(i+2,true)/200;
-     l.push({a:at(la,lo,R+2).toArray(),c:[3.2*(.4+s),1.75*(.4+s),.72*(.4+s)],s:7+34*s*s});if(s>.36)for(let k=0;k<s*16;k++){const r=Math.sqrt(rnd())*s*.55,f=rnd(6.28);l.push({a:at(la+Math.sin(f)*r,lo+Math.cos(f)*r,R+2).toArray(),c:[2.4,1.3,.5],s:rnd(4,9)})}}lights(l,earth)}
+     l.push({a:at(la,lo,R+2).toArray(),c:[3.2*(.4+s),1.75*(.4+s),.72*(.4+s)],s:5+20*s*s});if(s>.36)for(let k=0;k<s*16;k++){const r=Math.sqrt(rnd())*s*.55,f=rnd(6.28);l.push({a:at(la+Math.sin(f)*r,lo+Math.cos(f)*r,R+2).toArray(),c:[2.4,1.3,.5],s:rnd(3,6)})}}lights(l,earth,{lift:.05})}
   // stars and the sun
   {const l=[];for(let i=0;i<1500;i++){const v=V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize().multiplyScalar(3500),b=Math.pow(rnd(),5);l.push({a:v.toArray(),c:[2+b*9,2.2+b*9,2.8+b*9],s:4+b*12})}near.add(near.userData.sky=new T.Group());lights(l,near.userData.sky);
    lights([{a:[0,0,0],c:[60,44,30],s:230},{a:[0,0,0],c:[2.2,1.3,.7],s:1500}],near.userData.sun=new T.Group());near.add(near.userData.sun)}
@@ -55,17 +55,10 @@ export function makeSpace(load){
   const prof=[[0,50.2],[.35,50.1],[.9,49.6],[1.7,48.3],[2.5,46.4],[3.2,44],[3.75,41.3],[4.15,38.4],[4.4,35.6],[4.5,33],[4.5,0]].reverse().map(p=>new T.Vector2(...p));
   const body=new T.LatheGeometry(prof,128,-Math.PI/2);{const u=body.attributes.uv,p=body.attributes.position;for(let i=0;i<u.count;i++)u.setY(i,p.getY(i)/50.2)}
   mesh(body,steel,null,ship);
-  // the belly faces local -X after the texture split; flaps sit on the split
-  const flap=(pts,x,y,s)=>{const f=new T.Shape(pts.map(p=>new T.Vector2(p[0]*s,p[1])));const ge=new T.ExtrudeGeometry(f,{depth:.14,bevelEnabled:true,bevelSize:.16,bevelThickness:.10,bevelSegments:4});ge.translate(0,0,-.07);
-    const G=new T.Group();mesh(ge,plain,null,G);mesh(ge,tile,[0,0,-.12],G);G.position.set(0,y,0);G.userData.x=x*s;const h=new T.Group();h.add(G);G.position.x=x*s;ship.add(h);mesh(cyl(.38,.38,Math.abs(pts[2][1]-pts[0][1])*.8,16),plain,[x*s*.985,y+Math.abs(pts[2][1])*.46,0],ship);return G};
-  const flaps=[flap([[0,0],[4.6,.6],[4.6,7.2],[0,11.5]],4.3,.8,1),flap([[0,0],[4.6,.6],[4.6,7.2],[0,11.5]],4.3,.8,-1),flap([[0,0],[2.6,1],[2.3,4.6],[0,6.8]],3.95,37.2,1),flap([[0,0],[2.6,1],[2.3,4.6],[0,6.8]],3.95,37.2,-1)];
   // engines
   const bell=(r,h)=>new T.LatheGeometry([[.28,1],[.34,.85],[.55,.6],[.78,.3],[.95,.08],[1,0],[.94,0],[.7,.3],[.3,.8]].map(p=>new T.Vector2(p[0]*r,p[1]*h)),40);
   mesh(cyl(4.3,4.3,.4,48),dark,[0,.6,0],ship);const bm=std('#8b8f95',{metalness:1,roughness:.3,side:T.DoubleSide});
   for(let i=0;i<3;i++){const a=i*2.094+.5;mesh(bell(1.25,3),bm,[Math.cos(a)*2.75,-2.3,Math.sin(a)*2.75],ship);mesh(bell(.68,2),bm,[Math.cos(a+1.05)*1.25,-1.5,Math.sin(a+1.05)*1.25],ship)}
-  // payload slot, on the sky side
-  mesh(box(7,1.7,.5),std('#050607',{roughness:.9}),[0,33.6,4.32],ship);mesh(box(7.4,.12,.3),plain,[0,34.55,4.5],ship);mesh(box(7.4,.12,.3),plain,[0,32.7,4.5],ship);
-  mesh(box(6.6,.08,.1),new T.MeshBasicMaterial({color:new T.Color(3.2,2.5,1.7)}),[0,34.38,4.5],ship);
   // landing-style lamps and a soft running light, no markings of any kind
   const runner=lights([{a:[0,49.7,.9],c:[.6,3,1],s:1.1,k:.6},{a:[4.7,12,.6],c:[3,.5,.3],s:1.1,k:.6,p:.5}],ship);
 
@@ -108,7 +101,6 @@ export function makeSpace(load){
     key.position.copy(sl).multiplyScalar(100);
     // the ship hangs to the right of the headline, nose towards the horizon
     sy.set(-.66,.14+Math.sin(T1*.13)*.012,-.80).normalize();sz.set(.35,.92,-.05).addScaledVector(sy,-sz.dot(sy)).normalize();sx.crossVectors(sy,sz);ship.quaternion.setFromRotationMatrix(m4.makeBasis(sx,sy,sz));ship.position.set(37,-8,8);
-    flaps.forEach((f,i)=>f.rotation.y=(i%2?-1:1)*(.28+.10*Math.sin(T1*.5+i)));
     // three satellites fly in line, far beyond the ship and never near it
     for(let i=0;i<SATS;i++){const[a,b,c]=(tall?TALL:LINE)[i];tmp.set(a+Math.sin(T1*.05+i)*1.2,b+Math.sin(T1*.07+i*2.1)*.5,c);
       dq.setFromEuler(e.set(.62+.05*Math.sin(i*5+T1*.11),.95+.06*Math.sin(i*2.3+T1*.08),.10,'YXZ'));m4.compose(tmp,dq,sx.set(1,1,1));

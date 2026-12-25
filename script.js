@@ -35,7 +35,7 @@ if(motion){
   };
   const start=async()=>{
     try{
-      const {createFlight}=await import('./flight.js?v=6');const f=await createFlight(cv,{screen:'media/petawork-front-desk.webp'});
+      const {createFlight}=await import('./flight.js?v=7');const f=await createFlight(cv,{screen:'media/petawork-front-desk.webp'});
       flight=f;size();await f.ready;f.render(clamp(pos/(film.offsetHeight-H)/FLY),performance.now()/1000);stage.classList.add('live');wake();
       await new Promise(r=>setTimeout(r,60));if(!await f.build()&&location.search!=='?live')throw 0;wake();
     }catch(e){flight=null;stage.classList.remove('live');gauge.hidden=true;film.classList.add('plain');

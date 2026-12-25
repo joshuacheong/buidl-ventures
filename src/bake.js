@@ -12,11 +12,11 @@ void main(){float a=(vU.x-.5)*6.28318,y=vU.y*vU.y,h=sqrt(max(1.-y*y,0.));vec3 d=
   float sun=max(dot(normalize(d.xz),normalize(SUN.xz)),0.),near=pow(sun,3.);
   // high, thin streaks that still catch the sun
   vec2 p=d.xz/(y+.16);float st=ridge(p*vec2(.9,2.3)+vec2(4.,2.)),hi=smoothstep(.50,.80,st)*smoothstep(.05,.20,y)*(1.-smoothstep(.55,.95,y));
-  c=mix(c,mix(vec3(.105,.150,.285),vec3(.92,.42,.34),near*exp(-y*2.4)+.10),hi*.55);
+  c=mix(c,mix(vec3(.045,.075,.200),vec3(.50,.26,.30),near*exp(-y*2.4)+.10),hi*.55);
   // a broken bank of dark evening cloud, bright along the edge that faces the sun
   vec2 s=p*.62+vec2(11.,3.);vec2 to=normalize(SUN.xz)*.10;float n=cumulus(s),n2=cumulus(s+to);
   float bank=smoothstep(.02,.09,y)*(1.-smoothstep(.30,.62,y)),m=smoothstep(.50,.66,n)*bank,edge=clamp((n-n2)*6.+.25,0.,1.);
-  vec3 body=mix(vec3(.040,.060,.115),vec3(.120,.110,.165),near),rim=mix(vec3(.115,.160,.290),vec3(1.10,.52,.26),near*exp(-y*2.));
+  vec3 body=mix(vec3(.012,.022,.066),vec3(.034,.040,.098),near),rim=mix(vec3(.050,.080,.200),vec3(.74,.36,.26),near*exp(-y*2.));
   c=mix(c,mix(body,rim,edge*(1.-smoothstep(.62,.80,n)*.8)),m*.86);
   // low haze layers near the horizon
   float lay=ridge(vec2(abs(abs(a+1.77)-3.14159)*3.2,y*46.));c=mix(c,c*mix(vec3(.62,.68,.86),vec3(.80,.62,.60),near),smoothstep(.50,.70,lay)*smoothstep(.012,.035,y)*(1.-smoothstep(.07,.15,y))*.6);
@@ -27,8 +27,8 @@ void main(){float a=(vU.x-.5)*6.28318,y=vU.y*vU.y,h=sqrt(max(1.-y*y,0.));vec3 d=
 // Sixteen by sixteen windows of every kind of wall. Colour is the light coming out, alpha is how much is glass.
 const WALL=SKY+`varying vec2 vU;uniform float kind;
 // how strongly a room is lit: most are gentle, a few are bright
-float dim(vec2 g){float r=hash(g+61.);return .28+.95*r*r*r+.25*r;}
-vec3 lamp(float r){return r<.5?vec3(1.,.72,.43):r<.86?vec3(1.,.87,.69):vec3(.80,.91,1.);}
+float dim(vec2 g){float r=hash(g+61.);return .34+.95*r*r*r+.30*r;}
+vec3 lamp(float r){return r<.62?vec3(1.,.66,.30):r<.88?vec3(1.,.84,.60):vec3(.70,.88,1.);}
 float box2(vec2 f,vec4 e,vec2 s){vec2 a=smoothstep(e.xz-s,e.xz+s,f)*(1.-smoothstep(e.yw-s,e.yw+s,f));return a.x*a.y;}
 // a furnished room behind the window: ceiling lights, a back wall, desks, blinds and sometimes a person
 vec3 office(vec2 f,vec2 g,vec3 lc,float r){float fl=hash(g+3.);vec3 c=lc*(.20+.16*f.y);
@@ -44,24 +44,24 @@ vec3 home(vec2 f,vec2 g,vec3 lc,float r){vec3 c=lc*(.34+.30*exp(-length(f-vec2(.
 void main(){float cols=kind<.5?32.:16.;vec2 q=vU*vec2(cols,16.),id=floor(q),f=fract(q);float px=1./64.,s=kind<.5?.02:.012;
   float r=hash(id+kind*17.),r2=hash(id*1.7+kind*5.),fl=hash(vec2(id.y,kind*7.+1.));vec3 e=vec3(0.);float gl=0.;vec2 sp=vec2(s*(cols/16.),s);
   if(kind<.5){ // curtain wall: three panels to a bay, floors that light up in runs
-    float run=floor((id.x+floor(fl*32.))/6.);run=mod(run,6.);vec2 g=vec2(run,id.y);float on=step(.70,hash(g+2.)*.66+fl*.38)*dim(g);vec2 rf=vec2(fract((q.x+floor(fl*32.))/3.),f.y);vec2 rg=vec2(floor((q.x+floor(fl*32.))/3.),id.y);
+    float run=floor((id.x+floor(fl*32.))/6.);run=mod(run,6.);vec2 g=vec2(run,id.y);float on=step(.58,hash(g+2.)*.66+fl*.38)*dim(g);vec2 rf=vec2(fract((q.x+floor(fl*32.))/3.),f.y);vec2 rg=vec2(floor((q.x+floor(fl*32.))/3.),id.y);
     gl=box2(f,vec4(.045,.955,.0,1.),sp);float vis=box2(f,vec4(.045,.955,.17,.93),sp);vec3 lc=lamp(hash(g+9.));e=office(vec2(rf.x,(f.y-.17)/.76),rg,lc,hash(rg+4.))*on*vis;gl*=mix(.72,1.,vis);
     gl*=1.-.5*box2(f,vec4(-1.,2.,.145,.165),sp);}
   else if(kind<1.5){ // public housing: painted walls, a window and an air conditioner ledge, corridor lights
-    vec4 w=vec4(.20,.74,.32,.78);gl=box2(f,w,sp);float on=step(.68,r*.7+.3*vnoise(id*.4))*dim(id)*1.1;vec2 h=(f-w.xz)/(w.yw-w.xz);e=home(h,id,lamp(r2),hash(id+8.))*on*gl;gl*=.9;
+    vec4 w=vec4(.20,.74,.32,.78);gl=box2(f,w,sp);float on=step(.60,r*.7+.3*vnoise(id*.4))*dim(id)*1.1;vec2 h=(f-w.xz)/(w.yw-w.xz);e=home(h,id,lamp(r2),hash(id+8.))*on*gl;gl*=.9;
     gl*=1.-.8*box2(vec2(fract(h.x*2.),h.y),vec4(-.02,.04,0.,1.),sp*2.);e+=vec3(1.,.95,.8)*.10*box2(f,vec4(.0,1.,.93,.97),sp)*step(.5,fl);}
   else if(kind<2.5){ // stone or metal bands between strips of glass
-    float run=floor((id.x+floor(fl*16.))/4.);run=mod(run,4.);vec2 g=vec2(run,id.y);float on=step(.70,hash(g+5.)*.66+fl*.38)*dim(g);vec4 w=vec4(.02,.98,.36,.86);gl=box2(f,w,sp);e=office((f-w.xz)/(w.yw-w.xz),id,lamp(hash(g+1.)),hash(id+4.))*on*gl;}
+    float run=floor((id.x+floor(fl*16.))/4.);run=mod(run,4.);vec2 g=vec2(run,id.y);float on=step(.58,hash(g+5.)*.66+fl*.38)*dim(g);vec4 w=vec4(.02,.98,.36,.86);gl=box2(f,w,sp);e=office((f-w.xz)/(w.yw-w.xz),id,lamp(hash(g+1.)),hash(id+4.))*on*gl;}
   else if(kind<3.5){ // carved stone: tall windows between columns
     vec4 w=vec4(.25,.75,.18,.82);vec2 h=(f-w.xz)/(w.yw-w.xz);gl=box2(f,w,sp)*(1.-smoothstep(1.,1.06,length(vec2((h.x-.5)*2.,max(h.y-.78,0.)/.22))));e=home(h,id,lamp(r2*.6),.3)*step(.40,r)*gl;gl*=1.-.8*box2(vec2(h.x,fract(h.y*3.)),vec4(-1.,2.,-.03,.05),sp*2.);gl*=1.-.8*smoothstep(.05,.03,abs(h.x-.5));}
   else if(kind<4.5){ // the hotel's city side: dark glass with slim fins
-    vec4 w=vec4(.05,.95,.10,.90);gl=box2(f,w,sp);float col=vnoise(vec2(id.x*.6,id.y*.16)+3.);float on=step(.68,r*.60+col*.44)*dim(id)*1.25;e=home((f-w.xz)/(w.yw-w.xz),id,lamp(r2*.55)*vec3(1.05,.88,.70),hash(id+8.))*on*gl;gl*=.95;}
+    vec4 w=vec4(.05,.95,.10,.90);gl=box2(f,w,sp);float col=vnoise(vec2(id.x*.6,id.y*.16)+3.);float on=step(.58,r*.60+col*.44)*dim(id)*1.25;e=home((f-w.xz)/(w.yw-w.xz),id,lamp(r2*.55)*vec3(1.05,.88,.70),hash(id+8.))*on*gl;gl*=.95;}
   else if(kind<5.5){ // the hotel's garden side: deep balconies with plants
-    vec4 w=vec4(.09,.98,.40,.90);float open=box2(f,w,sp);vec2 h=(f-w.xz)/(w.yw-w.xz);float col=vnoise(vec2(id.x*.5,id.y*.2)+9.);float on=step(.66,r*.62+col*.42)*dim(id)*1.35;
+    vec4 w=vec4(.09,.98,.40,.90);float open=box2(f,w,sp);vec2 h=(f-w.xz)/(w.yw-w.xz);float col=vnoise(vec2(id.x*.5,id.y*.2)+9.);float on=step(.57,r*.62+col*.42)*dim(id)*1.55;
     vec3 in1=home(vec2(h.x,h.y),id,lamp(r2*.6)*vec3(1.05,.88,.70),hash(id+8.))*(.35+.65*smoothstep(0.,.35,h.x));e=in1*on*open;float leaf=smoothstep(.42,.60,vnoise(q*vec2(9.,11.)))*(1.-smoothstep(.10,.36,h.y))*open;e=mix(e,vec3(.010,.022,.008)+e*.25,leaf);gl=open*(1.-leaf*.5)*.35;
     gl+=.65*open;}
   else{ // upright ribs
-    vec4 w=vec4(.34,.98,.10,.92);gl=box2(f,w,sp);float run=floor((id.x+floor(fl*16.))/4.);run=mod(run,4.);vec2 g=vec2(run,id.y);float on=step(.70,hash(g+6.)*.66+fl*.38)*dim(g);e=office((f-w.xz)/(w.yw-w.xz),id,lamp(hash(g+2.)),hash(id+4.))*on*gl;}
+    vec4 w=vec4(.34,.98,.10,.92);gl=box2(f,w,sp);float run=floor((id.x+floor(fl*16.))/4.);run=mod(run,4.);vec2 g=vec2(run,id.y);float on=step(.58,hash(g+6.)*.66+fl*.38)*dim(g);e=office((f-w.xz)/(w.yw-w.xz),id,lamp(hash(g+2.)),hash(id+4.))*on*gl;}
   // brightness is stored at half strength, in the eye's own scale
   e=clamp(e*.5,0.,1.);e=mix(e*12.92,1.055*pow(max(e,1e-5),vec3(1./2.4))-.055,step(.0031308,e));gl_FragColor=vec4(e,gl);}`;
 

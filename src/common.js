@@ -15,11 +15,11 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vnoise(p);p=mat2(1.6
 vec3 skyCol(vec3 d){
   float y=max(d.y,0.),c=dot(normalize(d.xz+1e-5),normalize(SUN.xz));
   float w=pow(max(c*.5+.5,0.),3.);
-  vec3 low=mix(vec3(.105,.170,.330),vec3(1.02,.53,.27),w*w);
-  vec3 mid=mix(vec3(.040,.098,.260),vec3(.135,.175,.330),w);
-  vec3 k=mix(vec3(.008,.030,.105),mid,exp(-y*2.6));
-  k=mix(k,low,exp(-y*mix(10.,9.,w)));
-  return k+vec3(1.,.62,.36)*pow(max(dot(d,SUN),0.),80.)*.35;
+  vec3 low=mix(vec3(.060,.080,.200),vec3(1.02,.46,.17),w*w*w);
+  vec3 mid=mix(vec3(.014,.040,.150),vec3(.046,.070,.225),w);
+  vec3 k=mix(vec3(.003,.012,.060),mid,exp(-y*2.6));
+  k=mix(k,low,exp(-y*mix(11.,10.,w)));
+  return k+vec3(1.,.50,.22)*pow(max(dot(d,SUN),0.),80.)*.30;
 }`;
 
 // The haze takes the colour of the sky behind it, so distance glows towards the sunset.
@@ -59,7 +59,7 @@ export const lights=(list,parent,o={})=>{
   g.setAttribute('position',new T.BufferAttribute(A,3));g.setAttribute('aB',new T.BufferAttribute(B,3));g.setAttribute('aC',new T.BufferAttribute(C,3));g.setAttribute('aS',new T.BufferAttribute(S,4));
   const m=new T.ShaderMaterial({uniforms:{uT:time,uH:lights.h},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`attribute vec3 aB,aC;attribute vec4 aS;uniform float uT,uH;varying vec3 vC;
-      void main(){vec3 p=mix(position,aB,fract(aS.z+uT*aS.y));vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;
+      void main(){vec3 p=mix(position,aB,fract(aS.z+uT*aS.y));vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;${o.lift?`{vec4 q=projectionMatrix*vec4(v.xyz*${(1-o.lift).toFixed(3)},1.);gl_Position.z=q.z/q.w*gl_Position.w;}`:''}
       float s=aS.x*uH*projectionMatrix[1][1]/max(-v.z,.1),z=max(s,1.6);gl_PointSize=min(z,uH*.12);
       float b=aS.w>0.?step(.82,fract(uT*aS.w+aS.z)):1.;vC=aC*b*min(1.,s*s/(z*z)+.10)*exp(v.z*${o.fog?HAZE.toFixed(8):'0.'}*.6);}`,
     fragmentShader:`varying vec3 vC;void main(){float d=length(gl_PointCoord-.5)*2.;float a=exp(-d*d*4.5)*(1.-smoothstep(.8,1.,d));gl_FragColor=vec4(vC*a,a*.4);}`});
