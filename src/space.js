@@ -7,8 +7,8 @@ const at=(la,lo,r)=>V(Math.cos(la*RAD)*Math.sin(lo*RAD),Math.sin(la*RAD),Math.co
 export function makeSpace(load){
   const earth=new T.Scene(),near=new T.Scene(),camE=new T.PerspectiveCamera(40,1,2,9000),camN=new T.PerspectiveCamera(40,1,.3,4000);
   const sunE=at(62,-9,1).normalize();
-  const tex=f=>load(f,t=>{t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter});
-  const land=tex('media/earth/land.webp'),glow=tex('media/earth/glow.webp');
+  const tex=(f,n)=>load(f,t=>{t.anisotropy=n;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter});
+  const land=tex('media/earth/land.webp',8),glow=tex('media/earth/glow.webp',4);
   const g=new T.SphereGeometry(R,220,150,(LON[0]-90)*RAD+Math.PI,(LON[1]-LON[0])*RAD,(90-LAT[1])*RAD,(LAT[1]-LAT[0])*RAD);
   // place vertices by longitude and latitude, so that the map lines up exactly
   {const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++){const v=at(lerp(LAT[0],LAT[1],u.getY(i)),lerp(LON[0],LON[1],u.getX(i)),R);p.setXYZ(i,v.x,v.y,v.z)}}

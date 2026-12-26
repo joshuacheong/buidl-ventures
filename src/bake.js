@@ -65,8 +65,8 @@ void main(){float cols=kind<.5?32.:16.;vec2 q=vU*vec2(cols,16.),id=floor(q),f=fr
     gl+=.65*open;}
   else{ // upright ribs
     vec4 w=vec4(.34,.98,.10,.92);gl=box2(f,w,sp);float run=floor((id.x+floor(fl*16.))/4.);run=mod(run,4.);vec2 g=vec2(run,id.y);float on=floors(fl,g);e=office((f-w.xz)/(w.yw-w.xz),id,cold(fract(fl*7.3)),hash(id+4.))*on*gl;}
-  // brightness is stored at half strength, in the eye's own scale
-  e=clamp(e*.5,0.,1.);e=mix(e*12.92,1.055*pow(max(e,1e-5),vec3(1./2.4))-.055,step(.0031308,e));gl_FragColor=vec4(e,gl);}`;
+  // brightness is stored at half strength; the graphics card keeps it in the eye's own scale
+  e=clamp(e*.5,0.,1.);gl_FragColor=vec4(e,gl);}`;
 
 // Soft noise that repeats: red and green are the slopes, blue the height, alpha a finer grain.
 const NOISE=`varying vec2 vU;float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -80,9 +80,9 @@ export function bake(gl,small){
   const aniso=Math.min(small?2:4,gl.capabilities.getMaxAnisotropy());
   const sky=new T.WebGLRenderTarget(small?2048:4096,small?512:896,{type:T.HalfFloatType,depthBuffer:false,wrapS:T.RepeatWrapping});run(SKYMAP,{},sky).dispose();
   const N=new T.WebGLRenderTarget(256,256,{depthBuffer:false,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});run(NOISE,{},N).dispose();
-  const S=small?512:1024,K=7,data=new Uint8Array(S*S*4*K),one=new T.WebGLRenderTarget(S,S,{depthBuffer:false}),u={kind:{value:0}};let m;
-  for(let k=0;k<K;k++){u.kind.value=k;m=run(WALL,u,one);gl.readRenderTargetPixels(one,0,0,S,S,data.subarray(k*S*S*4,(k+1)*S*S*4));m.dispose()}one.dispose();
-  const wall=new T.DataArrayTexture(data,S,S,K);Object.assign(wall,{wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true,anisotropy:aniso,colorSpace:T.SRGBColorSpace,needsUpdate:true});wall.onUpdate=()=>{wall.image.data=null};
+  // every kind of wall is painted straight into its own layer of one stack of pictures, on the graphics card
+  const S=small?512:1024,K=7,walls=new T.WebGLArrayRenderTarget(S,S,K,{depthBuffer:false}),wm=new T.ShaderMaterial({uniforms:{kind:{value:0}},vertexShader:FULL,fragmentShader:WALL,depthTest:false,depthWrite:false}),wall=Object.assign(walls.texture,{wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,anisotropy:aniso,colorSpace:T.SRGBColorSpace,type:T.UnsignedByteType});
+  quad.material=wm;for(let k=0;k<K;k++){wm.uniforms.kind.value=k;wm.uniformsNeedUpdate=true;if(k===K-1)wall.generateMipmaps=true;gl.setRenderTarget(walls,k);gl.render(quad,cam)}wm.dispose();
   gl.setRenderTarget(old);g.dispose();return {sky:{value:sky.texture},noise:{value:N.texture},wall:{value:wall},aniso};
 }
 

@@ -1,6 +1,6 @@
 3D assets on this site that were made by others
 
-people.glb   People and their movement are adapted from the Microsoft Rocketbox Avatar Library.
+people.bin   People and their movement are adapted from the Microsoft Rocketbox Avatar Library.
              https://github.com/microsoft/Microsoft-Rocketbox
              Licensed under the MIT License:
 
@@ -24,7 +24,7 @@ people.glb   People and their movement are adapted from the Microsoft Rocketbox 
              OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
              SOFTWARE.
 
-office.glb   The lounge chairs, the potted plant and the vase of flowers are adapted from the
+office.bin   The lounge chairs, the potted plant and the vase of flowers are adapted from the
              Khronos glTF Sample Assets.
              https://github.com/KhronosGroup/glTF-Sample-Assets
              Sheen Chair and Glass Vase with Flowers: CC0 1.0.

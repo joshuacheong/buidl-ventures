@@ -112,13 +112,13 @@ export function makeCity(baked,pm){
 
   // ---- water. The city is drawn once more upside down, and the waves break that picture up into long streaks.
   const refl={value:null},res={value:new T.Vector2(1,1)};
-  const water=mesh(new T.PlaneGeometry(30000,30000).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:{...looks(),uT:time,tR:refl,uR:res,uK:{value:1}},vertexShader:'varying vec3 vW,vV;void main(){vW=position;vV=vW-cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}',
-    fragmentShader:SKY+HAZEGLSL+LOOK+`uniform sampler2D tR;uniform vec2 uR;uniform float uT,uK;varying vec3 vW,vV;
+  const water=mesh(new T.PlaneGeometry(30000,30000).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:{...looks(),uT:time,tR:refl,uR:res,uVP:{value:new T.Matrix4()},uK:{value:1}},vertexShader:'uniform mat4 uVP;varying vec4 vR;varying vec3 vW,vV;void main(){vW=position;vR=uVP*vec4(vW,1.);vV=vW-cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}',
+    fragmentShader:SKY+HAZEGLSL+LOOK+`uniform sampler2D tR;uniform vec2 uR;uniform float uT,uK;varying vec4 vR;varying vec3 vW,vV;
       void main(){float d=length(vV);vec3 v=-vV/d;vec2 p=vW.xz;float fd=1./(1.+d*.0030);
       vec2 g=(texture2D(uNoise,p/410.+vec2(uT*.0021,uT*.0013)).rg-.5)*.55+(texture2D(uNoise,p.yx/97.-vec2(uT*.007,uT*.004)).rg-.5)*.60*(.35+.65*fd)+(texture2D(uNoise,p/29.+vec2(uT*.017,-uT*.013)).rg-.5)*.45*fd;
       vec3 n=normalize(vec3(-g.x*.42,1.,-g.y*.42));float fr=.022+.978*pow(1.-max(dot(n,v),0.),5.);
       vec3 r=reflect(-v,n);r.y=abs(r.y)+.008;vec3 sky=skyAt(normalize(r)).rgb;
-      vec2 uv=gl_FragCoord.xy/uR,k=vec2(g.x*.022,g.y*.075)*(.45+.55*fd);float j=hash(gl_FragCoord.xy)-.5;vec4 m=vec4(0);
+      vec2 uv=vR.xy/vR.w*.5+.5,k=vec2(g.x*.022,g.y*.075)*(.45+.55*fd);float j=hash(gl_FragCoord.xy)-.5;vec4 m=vec4(0);
       for(int i=0;i<5;i++){float o=(float(i)-2.+j)*.5;m+=min(texture2D(tR,uv+k*(1.+o*.25)+vec2(o*.0008,o*.046*(.35+.65*fd))),vec4(.62));}m*=.2*uK;
       float gy=dot(m.rgb,vec3(.3,.5,.2));m.rgb=max(mix(vec3(gy),m.rgb,1.45),0.)*1.75;vec3 c=mix(vec3(.003,.009,.022),sky*(1.-clamp(m.a,0.,1.))+m.rgb,clamp(fr*1.2+.17,0.,1.));
       gl_FragColor=vec4(haze(c,vV),1.);}`}),[0,0,0],U);water.renderOrder=6;
@@ -203,9 +203,12 @@ export function makeCity(baked,pm){
   for(const[x,n,r]of taken.slice()){if(r>44||r<28||!(x<-250&&n>-1200&&n<0||x>-420&&x<-60&&n<-600)||shore(x,n)<r*1.5||Math.hypot(x-HERO.x,n+HERO.z)<8)continue;add(x+rnd(-5,5),n+rnd(-5,5),r*rnd(1.7,2.05),r*rnd(1.5,1.8),rnd(9,19),2,.80,n<-600&&x>-420?.30:GRID)}
   // the blocks behind the financial centre
   for(const[x,n,w,d,h,st]of[[-190,-930,46,30,142,2],[-118,-890,30,44,118,0],[-215,-1010,44,34,176,0],[-120,-1000,40,34,96,2],[-330,-960,42,36,205,0],[-395,-900,40,36,168,7],[-420,-1010,44,36,190,0],[-300,-1060,46,30,140,1],[-200,-1110,50,28,120,1],[-90,-1090,46,28,104,1],[-50,-960,34,34,82,2],[-470,-800,38,34,150,7],[-450,-900,36,34,132,0]]){if(taken.every(t=>Math.hypot(t[0]-x,t[1]-n)>t[2]+14)&&inside(x,n)&&shore(x,n)>40){plain(x,n,w,d,h,st,rnd(.34,.50),.30);add(x,n,w*1.35,d*1.4,rnd(8,15),2,.8,.30)}}
-  const boxes=(list,parent)=>{const g=box(1,1,1);g.translate(0,.5,0);const o=new T.InstancedMesh(g,bldMat(),list.length),a=new Float32Array(list.length*4);list.forEach((b,i)=>{place(o,i,b[0],b[1],turn(b[2]));a.set(b[3],i*4)});g.setAttribute('aS',new T.InstancedBufferAttribute(a,4));o.frustumCulled=false;parent.add(o)};
+  const boxes=(list,parent)=>{const g=box(1,1,1);g.translate(0,.5,0);const o=new T.InstancedMesh(g,bldMat(),list.length),a=new Float32Array(list.length*4);list.forEach((b,i)=>{place(o,i,b[0],b[1],turn(b[2]));a.set(b[3],i*4)});g.setAttribute('aS',new T.InstancedBufferAttribute(a,4));parent.add(o)};
   // only what stands near the bay is drawn a second time for the reflection
-  const nearBay=b=>Math.hypot(b[0][0]+250,b[0][2]-100)<1150;boxes(B.filter(nearBay),W);boxes(B.filter(b=>!nearBay(b)),U);for(const b of B)if(Math.hypot(b[0][0],b[0][2])<2200&&b[1][1]>22&&b[1][0]<60)rooftop(b[0][0],b[1][1]+2,b[0][2],Math.min(b[1][0],b[1][2])*.52,b[2]);inst(box(1,1,1),std('#ffffff',{roughness:.8}),eq,U);
+  const nearBay=b=>Math.hypot(b[0][0]+250,b[0][2]-100)<1150;boxes(B.filter(nearBay),W);
+  // the rest of the island in squares, so that what lies outside the picture costs nothing
+  {const sq=new Map();for(const b of B)if(!nearBay(b)){const k=Math.floor(b[0][0]/1900)+'_'+Math.floor(b[0][2]/1900);sq.has(k)||sq.set(k,[]);sq.get(k).push(b)}for(const l of sq.values())boxes(l,U)}
+  for(const b of B)if(Math.hypot(b[0][0],b[0][2])<2200&&b[1][1]>22&&b[1][0]<60)rooftop(b[0][0],b[1][1]+2,b[0][2],Math.min(b[1][0],b[1][2])*.52,b[2]);inst(box(1,1,1),std('#ffffff',{roughness:.8}),eq,U);
   inst(box(1,1,1),new T.MeshBasicMaterial({color:new T.Color(1.35,.95,.50)}),bright,W);inst(box(1,1,1),new T.MeshBasicMaterial({color:new T.Color(.85,1.05,1.35)}),cool,W);
 
   // coloured crowns and edge lights, the way the business district looks after dark. No names, only light.
@@ -404,6 +407,7 @@ export function makeCity(baked,pm){
   const E=(o,s,y)=>{const[a,b]=front(o,s);return[a,y,b]},K=(t,p,l)=>[t,...p,...l],F=H.floor;
   const way=path([K(0,[4700,2350,-3300],[900,0,-500]),K(.16,[3350,1180,-2250],[470,60,-350]),K(.31,[1980,480,-1210],[220,90,-250]),K(.44,[1130,186,-600],[200,96,-240]),K(.53,[690,136,-350],[-20,96,-170]),K(.59,[378,122,-232],[-330,90,-130]),
     K(.66,[205,112,-186],[-420,86,-290]),K(.74,[40,105,-200],[-400,90,-560]),K(.83,E(370,10,102),E(0,-26,F+4)),K(.92,E(112,0,F+3.0),E(-102,0,F+2.6)),K(1,E(2.7,0,F+2.7),E(-102,0,F+2.6))]);
+  let detail;const woods=[];
   // Trees: lumpy crowns with leaves picked out by the noise sheet, lit from below by the lamps around them
   {const weld=g=>{const p=g.attributes.position,m=new Map(),P=[],I=[];for(let i=0;i<p.count;i++){const v=[p.getX(i),p.getY(i),p.getZ(i)],k=v.map(x=>x.toFixed(4)).join();if(!m.has(k)){m.set(k,P.length/3);P.push(...v)}I.push(m.get(k))}return new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(P,3)).setIndex(I)};
    const crown=(d,seeds)=>merge(seeds.map(([x,y,z,k,e=d])=>{const g=weld(new T.IcosahedronGeometry(1,e)),p=g.attributes.position;for(let i=0;i<p.count;i++){const a=p.getX(i),b=p.getY(i),c=p.getZ(i),n=1+.16*Math.sin(a*7.1+b*5.3+x*9)+.13*Math.sin(c*8.3-b*6.1+z*5);p.setXYZ(i,a*n,Math.max(b*n,-.55),c*n)}g.setAttribute('normal',new T.Float32BufferAttribute(Array.from(p.array),3));g.normalizeNormals();return[g,[x,y,z],0,[k,k*.84,k]]})),
@@ -417,19 +421,29 @@ n=normalize(n+vec3(l.r-.5,m.b-.3,l.g-.5)*1.3);
         vec3 lm=vL;c*=UPSKY*(.25+1.0*up*up)*(.45+.55*ao)*1.5+vec3(.50,.27,.16)*max(dot(n,SUN),0.)*.6+lm*(.30+.95*(1.-up))*(vW.y<60.?1.:.25)+(vW.y>150.?vec3(.16,.10,.05):vec3(0.));gl_FragColor=vec4(mix(c,vF.rgb,vF.a),1.);}`}),
     eye=Array.from({length:40},(_,i)=>way(i/39)),away=([x,n,,y=3])=>Math.min(...eye.map(e=>Math.hypot(e[1]-x,e[2]-y,e[3]+n))),leaf=([x,n,r,y=3])=>[[x,y+r*.62,-n],[r*.80,r*rnd(.72,1.0),r*.80],turn(rnd(6))],bay=([x,n,,y])=>y||x<420&&n>-640&&n<520&&shore(x,n)<46;
    // three levels of detail by how close the flight ever comes, in tiles, so that what lies behind the camera costs nothing
-   const G=[crown(1,[[0,0,0,.92],[.55,.18,.28,.55],[-.45,.10,.42,.58],[-.12,.34,-.48,.56]]),crown(0,[[0,0,0,.95,1],[.55,.18,.28,.58],[-.42,.16,-.3,.6]]),crown(0,[[0,0,0,1.05]])],M=[leafy(1),leafy(0)],tiles=new Map();
-   for(const t of trees){const d=away(t),l=d<280?0:d<950?1:2,w=bay(t)?1:0,k=[l,w,Math.floor(t[0]/(l>1?1800:500)),Math.floor(t[1]/(l>1?1800:500))].join();tiles.has(k)||tiles.set(k,[l,w,[]]);tiles.get(k)[2].push(leaf(t))}
-   for(const[l,w,list]of tiles.values())inst(G[l],M[l>1?1:0],list,w?W:U);
+   const G=[crown(1,[[0,0,0,.92],[.55,.18,.28,.55],[-.45,.10,.42,.58],[-.12,.34,-.48,.56]]),crown(0,[[0,0,0,.95,1],[.55,.18,.28,.58],[-.42,.16,-.3,.6]]),crown(0,[[0,0,0,1.05]]),(()=>{const g=new T.OctahedronGeometry(1.14,0),q=weld(g);q.setAttribute('normal',new T.Float32BufferAttribute(Array.from(q.attributes.position.array),3));q.normalizeNormals();return q})()],M=[leafy(1),leafy(0)],tiles=new Map();
+   for(const t of trees){const d=away(t),l=d<280?0:d<950?1:2,w=bay(t)?1:0,k=[l,w,Math.floor(t[0]/(l>1?1000:280)),Math.floor(t[1]/(l>1?1000:280))].join();tiles.has(k)||tiles.set(k,[l,w,[]]);tiles.get(k)[2].push(leaf(t))}
+   for(const[l,w,list]of tiles.values()){const o=inst(G[l],M[l>1?1:0],list,w?W:U);woods.push([o,l,o.boundingSphere.center,o.boundingSphere.radius])}
+   detail=(x,y,z)=>{for(const[o,l,c,r]of woods){const d=Math.max(0,Math.hypot(c.x-x,c.y-y,c.z-z)-r),n=Math.max(l,d>2600?3:d>1150?2:d>430?1:0);if(o.geometry!==G[n]){o.geometry=G[n];o.material=M[n>1?1:0]}}}
    // palms
    const fr=[],fi=[];for(let f=0;f<11;f++){const a=f/11*6.283,up=f%2?.35:.12,b=fr.length/3;for(let k=0;k<=4;k++){const u=k/4,r=u*.42,y=1+up*u-.62*u*u,w=.055*Math.sin(Math.PI*(.18+.82*(1-u)));for(const e of[-1,1])fr.push(Math.cos(a)*r-Math.sin(a)*w*e,y-Math.abs(w)*.5,Math.sin(a)*r+Math.cos(a)*w*e);if(k)fi.push(b+2*k-2,b+2*k,b+2*k-1,b+2*k-1,b+2*k,b+2*k+1)}}
    const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(fr,3));fg.setIndex(fi);fg.computeVertexNormals();const pl=palms.map(([x,y,z,h])=>[[x,y,z],[h,h,h],turn(rnd(6),rnd(-.06,.06))]);
    inst(fg,std('#4c6a34',{side:T.DoubleSide,roughness:.7,emissive:'#5a4a22',emissiveIntensity:.35}),pl,W);inst(cyl(.013,.021,1,6).translate(0,.5,0),std('#7a6a58',{emissive:'#6a4a2a',emissiveIntensity:.4}),pl,W)}
   const target=V(),pos=V();
+  // Everything that stands still and shares a finish is joined, so that it goes to the graphics card in one piece.
+  {scene.updateMatrixWorld(true);const sets=new Map(),still=o=>{for(let x=o;x;x=x.parent)if(x===wheel)return false;return true};
+   scene.traverse(o=>{const k=o.material;if(!o.isMesh||o.isInstancedMesh||!(k.isMeshStandardMaterial||k.isMeshBasicMaterial)||k.map||k.transparent||!o.frustumCulled||!o.geometry.attributes.normal||!still(o))return;let root=o;while(root.parent&&root!==W&&root!==U)root=root.parent;if(root!==W&&root!==U)return;
+    const key=[root===W,k.type,k.color.toArray(),k.roughness,k.metalness,k.emissive&&k.emissive.toArray(),k.emissiveIntensity,k.side,k.fog,o.renderOrder].join();sets.has(key)||sets.set(key,[root,k,[]]);sets.get(key)[2].push(o)});
+   for(const[root,k,l]of sets.values()){if(l.length<2)continue;const P=[],N=[],I=[];let at=0;
+    for(const o of l){const g=o.geometry.clone().applyMatrix4(o.matrixWorld),p=g.attributes.position,n=p.count,flip=o.matrixWorld.determinant()<0;for(let i=0;i<n*3;i++){P.push(p.array[i]);N.push(g.attributes.normal.array[i])}const ix=g.index?g.index.array:null,m=ix?ix.length:n;for(let i=0;i<m;i+=3){const a=ix?ix[i]:i,b=ix?ix[i+1]:i+1,c=ix?ix[i+2]:i+2;I.push(a+at,(flip?c:b)+at,(flip?b:c)+at)}at+=n;o.removeFromParent()}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setIndex(I);const o=mesh(g,k,null,root);o.renderOrder=l[0].renderOrder}}
+  // only a few things in this scene ever move: the rest keeps the place it was given
+  scene.traverse(o=>{if(o===wheel||beams.some(b=>b[0]===o))return;if(o!==W)o.updateMatrix();o.matrixAutoUpdate=false});
   return {pre,scene,cam,water,refl,res,W,U,frame(t,asp,fov){
     const [,x,y,n,lx,ly,ln]=way(t);pos.set(x,y,-n);target.set(lx,ly,-ln);
     pos.y+=Math.sin(time.value*.6)*.25*(1-part(.8,.95,t));cam.position.copy(pos);cam.up.set(0,1,0);cam.lookAt(target);
     cam.rotateZ(Math.sin(part(.34,.90,t)*Math.PI)*-.06);
-    cam.near=t<.44?lerp(60,8,part(.1,.44,t)):lerp(8,.3,part(.68,.92,t));cam.fov=fov;cam.aspect=asp;cam.updateProjectionMatrix();cam.updateMatrixWorld();dome.position.set(x,y,-n);
+    cam.near=t<.44?lerp(60,8,part(.1,.44,t)):lerp(8,.3,part(.68,.92,t));cam.fov=fov;cam.aspect=asp;cam.updateProjectionMatrix();cam.updateMatrixWorld();dome.position.set(x,y,-n);dome.updateMatrix();detail(x,y,-n);
     wheel.rotation.z=time.value*.03;beams.forEach(([o,a,b],i)=>o.rotation.set(a+.16*Math.sin(time.value*.13+i*1.9),0,b+.20*Math.sin(time.value*.10+i*2.7)));
     const a=dl.geometry.attributes,fl=Math.hypot(lx-x,ln-n),fx=(lx-x)/fl,fz=-(ln-n)/fl;dS.forEach(([dx,dy,dz,p],i)=>{const T1=time.value,f=130-((dz+T1*5.5)%150),far=60+f*1.5,side=dx+Math.sin(T1*.4+p)*4+(dx>0?8:-8),X=x+fx*far-fz*side,Y=y+dy+Math.sin(T1*.9+p)*1.2+4,Z=-n+fz*far+fx*side;dm.compose(V(X,Y,Z),turn(.4*Math.sin(p),.05,.16),V(.7,.7,.7));dr.setMatrixAt(i,dm);for(const k of[0,1]){a.position.setXYZ(i*2+k,X+(k?-1.2:1.2),Y+.1,Z);a.aB.setXYZ(i*2+k,X+(k?-1.2:1.2),Y+.1,Z)}});
     const seen=t>.5&&t<.93;dr.visible=dl.visible=seen;dr.instanceMatrix.needsUpdate=a.position.needsUpdate=a.aB.needsUpdate=true;

@@ -12,7 +12,7 @@ export async function createFlight(canvas,{base='',screen}={}){
   const wait=[],load=(f,cb)=>{const l=new T.TextureLoader();let t;wait.push(new Promise(ok=>{t=l.load(base+f,x=>{cb&&cb(x);ok()},undefined,ok)}));return t};
   const post=makePost(gl),pm=new T.PMREMGenerator(gl);
   const space=makeSpace(load);space.near.environment=pm.fromScene(space.near.userData.env,.02,.1,200).texture;
-  let city,room,W=1,H=1,mirror=true;const rt=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:2});
+  let city,room,W=1,H=1,mirror=true,live=false,wasWet=false,odd=false;const rt=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:2});
   const state={W:0},small=Math.min(screen_.width,screen_.height)<700;
   // The canvas keeps its size. Only the pictures behind it get smaller on slow machines, so nothing blinks.
   let q=1;const most=small?.95e6:1.5e6,inner=()=>{const k=Math.min(1,q*Math.min(1,Math.sqrt(most/(W*H)))),w=Math.round(W*k),h=Math.round(H*k);state.H=h;post.size(w,h);rt.setSize(Math.round(w*.4),Math.round(h*.4));if(city)city.res.value.set(w,h);};
@@ -32,7 +32,7 @@ export async function createFlight(canvas,{base='',screen}={}){
     v=clamp(v,FLOOR,W*H>most?1.35:1);if(Math.abs(v-q)>.02){from=v>q?q:0;api.quality=v;since=now;n=late=0}};
   const api={size,gl,get quality(){return q},set quality(v){if(v!==q){q=v;inner()}},info:()=>gl.info.render,lowPower(){mirror=false},full(){mirror=true;api.quality=1},
     ready:Promise.all(wait),
-    async build(){const K=bake(gl,small);K.small=small;city=makeCity(K,pm);city.refl.value=rt.texture;room=makeRoom(load,pm,screen,small,gl,base);inner();await Promise.all(wait);
+    async build(){const K=bake(gl,small);K.small=small;city=makeCity(K,pm);city.refl.value=rt.texture;room=makeRoom(load,pm,screen,small,gl,base);room.ahead();inner();await Promise.all(wait);
       // the office, its light and its people come in the background. The flight does not wait long for them.
       const full=room.arrive();await Promise.race([full,new Promise(r=>setTimeout(r,2500))]);
       // compile everything before it is needed, without blocking the page
@@ -46,18 +46,20 @@ export async function createFlight(canvas,{base='',screen}={}){
     render(p,sec,hidden){
       time.value=sec;const asp=W/H,tall=asp<1,fov=tall?lerp(56,46,clamp(asp)):asp>1.9?33:38;lights.h.value=state.H*.5;let m;
       const u=post.out;u.cloud.value=0;u.soft.value=1;u.glow.value=.55;u.expo.value=p<A||p>=B?1.18:lerp(1.42,1.18,part(.80,1,part(A,B,p)));gl.setRenderTarget(post.main);gl.setClearColor(0,1);
+      if(p<A||!room||p>=B)wasWet=false;
       if(p<A||!room){const t=clamp(p/A);m=space.frame(t,asp,fov,tall);gl.clear();gl.render(space.earth,space.camE);gl.clearDepth();gl.render(space.near,space.camN);u.cloud.value=ease(part(.74,1,t));u.fall.value=t}
       else if(p<B){const t=part(A,B,p);m=city.frame(t,asp,fov);
-        const inRoom=t>.60;
-        if(mirror&&t<.93){city.W.matrix.makeScale(1,-1,1);city.U.visible=false;for(const o of city.pre)o.visible=false;gl.setRenderTarget(rt);gl.setClearColor(0,0);gl.clear();gl.render(city.scene,city.cam);city.U.visible=true;for(const o of city.pre)o.visible=true;city.W.matrix.identity();gl.setRenderTarget(post.main);gl.setClearColor(0,1)}
-        city.water.material.uniforms.uK.value=mirror&&t<.93?1:0;
+        const inRoom=t>.60,wet=mirror&&t<.93;
+        // The upside-down city is drawn every other frame. The water remembers where it was seen from, so it stays in place.
+        if(wet&&(!live||!wasWet||(odd=!odd))){city.water.material.uniforms.uVP.value.multiplyMatrices(city.cam.projectionMatrix,city.cam.matrixWorldInverse);city.W.matrix.makeScale(1,-1,1);city.W.matrixWorldNeedsUpdate=true;city.U.visible=false;for(const o of city.pre)o.visible=false;gl.setRenderTarget(rt);gl.setClearColor(0,0);gl.clear();gl.render(city.scene,city.cam);city.U.visible=true;for(const o of city.pre)o.visible=true;city.W.matrix.identity();city.W.matrixWorldNeedsUpdate=true;gl.setRenderTarget(post.main);gl.setClearColor(0,1)}
+        wasWet=wet;city.water.material.uniforms.uK.value=wet?1:0;
         gl.clear();gl.render(city.scene,city.cam);
         if(inRoom){room.look(city.cam,0,t>.80);gl.render(room.scene,city.cam)}
         u.cloud.value=1-ease(part(0,.13,t));u.fall.value=1+t*2;u.glow.value=lerp(.55,.42,part(.8,1,t))}
       else{const t=part(B,1,p);m=room.frame(t,asp,fov,tall);gl.clear();gl.render(room.scene,room.cam);u.glow.value=lerp(.42,.16,part(.5,.9,t));u.soft.value=t<.5?1:0}
       if(!hidden)post.run();return m},
     // one frame of the live page: draws it, times it and adjusts
-    play(p,sec,now){const m=api.render(p,sec);if(api.built)tune(now);return m},
+    play(p,sec,now){live=true;const m=api.render(p,sec);live=false;if(api.built)tune(now);return m},
     parts:()=>({space,city,room,post}),setT:v=>{time.value=v},
     screenRect:()=>room&&room.rect(state.w,state.h)};
   return api;

@@ -1,6 +1,7 @@
 import {T,V,lerp,clamp,part,ease,rnd,time,std,mesh,box,cyl,merge,path} from './common.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import {gunzipSync} from 'three/examples/jsm/libs/fflate.module.js';
 import {HERO} from './city.js';
 // A serviced-office floor inside the tower: a long oak table, lounge, booths, a reception desk, shared desks and a
 // coffee bar. The room and the light in it were worked out ahead of time by a path tracer and arrive as a model and a
@@ -9,7 +10,7 @@ import {HERO} from './city.js';
 const UP=V(0,1,0),SZ=-24.6,TOP=3.4,DEEP=25.4,SW=5.2;
 const G={};const geo=(k,f)=>G[k]||(G[k]=f());
 const soft=(w,h,d,r=.03)=>{const s=new T.Shape(),a=w/2-r,b=h/2-r;s.moveTo(-a,-b);s.lineTo(a,-b);s.lineTo(a,b);s.lineTo(-a,b);const g=new T.ExtrudeGeometry(s,{depth:Math.max(.001,d-2*r),bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:3});g.translate(0,0,-(d-2*r)/2);return g};
-const cap=(r,l)=>new T.CapsuleGeometry(r,l,8,20);
+const cap=(r,l)=>new T.CapsuleGeometry(r,l,5,16);
 
 export function makeRoom(load,pm,shot,small,gl,base=''){
   const scene=new T.Scene(),R=new T.Group(),cam=new T.PerspectiveCamera(40,1,.05,300);scene.add(R);R.position.set(HERO.face[0],HERO.floor,HERO.face[1]);R.rotation.y=HERO.rot;R.updateMatrixWorld();
@@ -119,9 +120,12 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
 
   // ---- the room itself, the light in it and the people arrive after the first scenes are on screen
   const WHERE={table1: [-1.95, -6.3, 0.12, 0], table2: [0.65, -3.7, 3.141592653589793, 0], table3: [1.95, -6.3, -0.15, 0], engineer: [-4.85, -17.35, 1.5707963267948966, 0], desk1: [8, -13.44, 0, 0], desk2: [5.2, -11.36, 3.141592653589793, 0], coffee: [13.0, -19.5, 3.3415926535897933, 0], visitor: [-8.0, -9.4, -1.5707963267948966, 0], chair2: [-1.75, -12.4, -1.15, -0.04], chair1: [-3.4, -13.45, 0, -0.04], meeting: [-10.6, -22.22, 0, 0], walker: [1.45, -10, 0, 0]};
-  const glb=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),get=f=>glb.loadAsync(base+f);
+  const glb=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),want={},fetched=f=>want[f]||(want[f]=fetch(base+f).then(r=>{if(!r.ok)throw 0;return r.blob()}));
+  // the models are stored compressed, under a name that delivery networks keep close to the visitor
+  const get=async f=>{const b=await fetched(f),raw=globalThis.DecompressionStream?await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():gunzipSync(new Uint8Array(await b.arrayBuffer())).buffer;return glb.parseAsync(raw,'')};
+  const OFFICE='media/office.bin?v=11',PEOPLE='media/people.bin?v=11';
   const load3=async()=>{
-    const[off,ppl,lm]=await Promise.all([get('media/office.glb'),get('media/people.glb?v=10'),new T.TextureLoader().loadAsync(base+'media/office-light.webp')]);
+    const[off,ppl,lm]=await Promise.all([get(OFFICE),get(PEOPLE),new T.TextureLoader().loadAsync(base+'media/office-light.webp')]);
     lm.flipY=false;lm.colorSpace=T.NoColorSpace;lm.generateMipmaps=false;lm.minFilter=T.LinearFilter;uLM.value=lm;
     const list=[];off.scene.traverse(o=>o.isMesh&&list.push(o));const room=new T.Group();
     for(const o of list){const k=o.name.replace(/_\d+$/,''),g=o.geometry;let mt;
@@ -148,11 +152,12 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
   const stroll=(x,sp,off,t,len=6.8,z0=-8.1)=>{const ramp=.7,go=len/sp+ramp,turnT=1.7,leg=go+turnT,k=(time.value+off)/leg,n=Math.floor(k),u=(k-n)*leg,w=Math.min(u,go);
     const d=sp*(w<ramp?w*w/(2*ramp):w>go-ramp?len/sp-(go-w)*(go-w)/(2*ramp):w-ramp/2),v=Math.min(1,w/ramp,Math.max(0,(go-w)/ramp)),q=part(go,leg,u),spin=ease(q),b=((n%2)+2)%2;
     return{x:x*(1+.06*part(.30,.50,t)),z:b?z0-len+d:z0-d,a:(b?0:Math.PI)+spin*Math.PI,far:n*len+d,turns:n+spin,amt:Math.max(v,.38*Math.sin(q*Math.PI))}};
-  let lastT=0;
+  let lastT=0,eyeZ=99,posed=null;
+  scene.matrixWorldAutoUpdate=false; // done once per frame, in sync()
   const animate=(t,T1)=>{
     const dt=clamp(T1-lastT,0,.1);lastT=T1;if(ready&&shown<1){shown=Math.min(1,shown+Math.max(dt,.016)/.7);const v=ease(shown);uOn.value=v;scene.environmentIntensity=1.05*v}
     {const m=stroll(2.30,.95,3,t),g=H[1].g;g.position.set(m.x,0,m.z);g.rotation.y=m.a;walk(H[1],m.far*3.45+m.turns*Math.PI*2,m.amt,1)}
-    if(people){for(const p of Object.values(people))if(p!==people.walker)p.mix.update(dt);
+    if(people){for(const p of Object.values(people)){p.g.visible=p.g.position.z<eyeZ+.6;if(p!==people.walker&&p.g.visible)p.mix.update(dt)}
       // her recorded stride covers 1.4565 metres, so her feet stay where they land
       const p=people.walker,m=stroll(1.45,.95,3,t),c=p.act.getClip().duration,k=m.far/1.4565+m.turns;p.g.position.set(m.x,0,m.z);p.g.rotation.y=m.a;p.mix.setTime((k-Math.floor(k))*c)}
     work(H[0],T1,1,.5);work(H[2],T1,4,.9);sit(H[3],T1,0);H[3].hd.rotation.y=-.55+Math.sin(T1*.4)*.2;point(H[4],T1);sit(H[5],T1,4.1);sit(H[6],T1,1);chat(H[7],T1,5);
@@ -173,10 +178,10 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
   const flip=new T.Group();scene.add(flip);flip.matrixAutoUpdate=false;flip.add(R);
   for(const l of packs.values()){const tint=l[0].userData.tint;if(l.length<2&&!tint)continue;const o=new T.InstancedMesh(l[0].geometry,l[0].material,l.length);o.renderOrder=l[0].renderOrder;o.frustumCulled=false;flip.add(o);l.forEach(c=>c.layers.set(31));batches.push([o,l]);if(tint)l.forEach((c,i)=>o.setColorAt(i,new T.Color(c.userData.tint)))}
   const none=new T.Matrix4().makeScale(0,0,0),sync=()=>{scene.updateMatrixWorld(true);for(const[o,l]of batches){for(let i=0;i<l.length;i++)o.setMatrixAt(i,l[i].visible?l[i].matrixWorld:none);o.instanceMatrix.needsUpdate=true}};
-  return {scene,cam,arrive,get ready(){return ready},look(c,t,close=true){if(was===null)shape(was=c.aspect<1);for(const[o]of batches)o.visible=close&&ready>0;bare();bay.visible=false;if(close){animate(t,time.value);sync()}else scene.updateMatrixWorld()},
+  return {scene,cam,arrive,ahead(){fetched(OFFICE).catch(()=>{});fetched(PEOPLE).catch(()=>{})},get ready(){return ready},look(c,t,close=true){if(was===null)shape(was=c.aspect<1);for(const[o]of batches)o.visible=close&&ready>0;bare();bay.visible=false;eyeZ=99;if(close){animate(t,time.value);sync()}else if(posed!==ready){posed=ready;scene.updateMatrixWorld(true)}},
     frame(t,asp,fov,tall){if(was!==tall)shape(was=tall);const k=way(t);for(const[o]of batches)o.visible=ready>0;bare();bay.visible=ready>0;animate(t,time.value);sync();
       // stop where the screen exactly fills the width
-      const end=SZ+W/(2*Math.tan(fov*Math.PI/360)*asp)*(tall?1.12:1.0)+.041,q=ease(part(.58,.97,t)),z=lerp(k[3],end,q);
+      const end=SZ+W/(2*Math.tan(fov*Math.PI/360)*asp)*(tall?1.12:1.0)+.041,q=ease(part(.58,.97,t)),z=lerp(k[3],end,q);eyeZ=z;
       p0.set(k[1],lerp(k[2],2.02,q),z);cam.position.copy(R.localToWorld(p0));p0.set(0,lerp(k[4],2.02,q),Math.min(k[5],z-1));cam.up.set(0,1,0);cam.lookAt(R.localToWorld(p0));cam.fov=fov;cam.aspect=asp;cam.updateProjectionMatrix();cam.updateMatrixWorld();return z-SZ},
     rect(w,h){const f=s=>{const v=V(s*W/2,s*HH/2,.041).applyMatrix4(panel.matrixWorld).project(cam);return[(v.x*.5+.5)*w,(-v.y*.5+.5)*h]},a=f(-1),b=f(1);return{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,w:b[0]-a[0],h:a[1]-b[1]}}};
 }
