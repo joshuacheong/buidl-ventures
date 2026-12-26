@@ -38,7 +38,7 @@ export async function createFlight(canvas,{base='',screen}={}){
       // compile everything before it is needed, without blocking the page
       for(const[s,c]of[[city.scene,city.cam],[room.scene,room.cam]])if(gl.compileAsync)await (gl.setRenderTarget(post.main),gl.compileAsync(s,c)).catch(()=>{});
       // draw a few moments out of sight, so that nothing has to load mid-flight, and time the heaviest one to pick a resolution
-      const px=new Uint8Array(4),g=gl.getContext(),draw=p=>{const t=performance.now();api.render(p,1,true);gl.setRenderTarget(null);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);return performance.now()-t},rest=()=>new Promise(r=>setTimeout(r,30));
+      const px=new Uint8Array(4),g=gl.getContext(),draw=p=>{const t=performance.now();api.render(p,time.value||1,true);gl.setRenderTarget(null);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);return performance.now()-t},rest=()=>new Promise(r=>setTimeout(r,30));
       api.built=true;for(const p of[.45,.56,.66,.70,.9]){draw(p);await rest()}
       let ms=1e9;for(let i=0;i<5;i++){ms=Math.min(ms,draw(.56));await rest()}api.ms=ms;if(ms>13)api.quality=Math.max(.8,Math.sqrt(14/ms));if(ms>45)mirror=false;
       // no real graphics card: say so, and the page keeps its still pictures
@@ -58,7 +58,7 @@ export async function createFlight(canvas,{base='',screen}={}){
       if(!hidden)post.run();return m},
     // one frame of the live page: draws it, times it and adjusts
     play(p,sec,now){const m=api.render(p,sec);if(api.built)tune(now);return m},
-    parts:()=>({space,city,room,post}),
+    parts:()=>({space,city,room,post}),setT:v=>{time.value=v},
     screenRect:()=>room&&room.rect(state.w,state.h)};
   return api;
 }

@@ -121,7 +121,7 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
   const WHERE={table1: [-1.95, -6.3, 0.12, 0], table2: [0.65, -3.7, 3.141592653589793, 0], table3: [1.95, -6.3, -0.15, 0], engineer: [-4.85, -17.35, 1.5707963267948966, 0], desk1: [8, -13.44, 0, 0], desk2: [5.2, -11.36, 3.141592653589793, 0], coffee: [13.0, -19.5, 3.3415926535897933, 0], visitor: [-8.0, -9.4, -1.5707963267948966, 0], chair2: [-1.75, -12.4, -1.15, -0.04], chair1: [-3.4, -13.45, 0, -0.04], meeting: [-10.6, -22.22, 0, 0], walker: [1.45, -10, 0, 0]};
   const glb=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),get=f=>glb.loadAsync(base+f);
   const load3=async()=>{
-    const[off,ppl,lm]=await Promise.all([get('media/office.glb'),get('media/people.glb'),new T.TextureLoader().loadAsync(base+'media/office-light.webp')]);
+    const[off,ppl,lm]=await Promise.all([get('media/office.glb'),get('media/people.glb?v=10'),new T.TextureLoader().loadAsync(base+'media/office-light.webp')]);
     lm.flipY=false;lm.colorSpace=T.NoColorSpace;lm.generateMipmaps=false;lm.minFilter=T.LinearFilter;uLM.value=lm;
     const list=[];off.scene.traverse(o=>o.isMesh&&list.push(o));const room=new T.Group();
     for(const o of list){const k=o.name.replace(/_\d+$/,''),g=o.geometry;let mt;
@@ -144,20 +144,24 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
   const way=path([[0,0,2.5,2,2.25,-90],[.2,.06,2.12,-4.5,1.9,-60],[.42,-.05,1.80,-11.5,1.75,-30],[.62,0,1.85,-16.2,1.85,SZ],[.80,0,2.0,-18.6,2.0,SZ],[1,0,2.02,-20.4,2.02,SZ]]);
   const p0=V(),lx=V();
   // there and back along the aisle, turning on the spot at each end
-  let pace=1;const stroll=(r,x,sp,off,carry,t)=>{const len=6.8,turnT=1.3,leg=len/sp+turnT,k=(time.value+off)/leg,n=Math.floor(k),u=(k-n)*leg,go=Math.min(1,u/(len/sp)),spin=ease(part(len/sp,leg,u)),b=((n%2)+2)%2,z=b?-14.9+go*len:-8.1-go*len;
-    r.g.position.set(x*(1+.06*part(.30,.50,t)),0,z);r.g.rotation.y=(b?0:Math.PI)+spin*Math.PI;pace=go<1?1:0;if(!r.walk)walk(r,time.value*sp*3.45+off,go<1?1:.35,carry)};
+  // there and back along the rug: speed, stride and turn all come from the distance covered, so nothing ever snaps
+  const stroll=(x,sp,off,t,len=6.8,z0=-8.1)=>{const ramp=.7,go=len/sp+ramp,turnT=1.7,leg=go+turnT,k=(time.value+off)/leg,n=Math.floor(k),u=(k-n)*leg,w=Math.min(u,go);
+    const d=sp*(w<ramp?w*w/(2*ramp):w>go-ramp?len/sp-(go-w)*(go-w)/(2*ramp):w-ramp/2),v=Math.min(1,w/ramp,Math.max(0,(go-w)/ramp)),q=part(go,leg,u),spin=ease(q),b=((n%2)+2)%2;
+    return{x:x*(1+.06*part(.30,.50,t)),z:b?z0-len+d:z0-d,a:(b?0:Math.PI)+spin*Math.PI,far:n*len+d,turns:n+spin,amt:Math.max(v,.38*Math.sin(q*Math.PI))}};
   let lastT=0;
   const animate=(t,T1)=>{
     const dt=clamp(T1-lastT,0,.1);lastT=T1;if(ready&&shown<1){shown=Math.min(1,shown+Math.max(dt,.016)/.7);const v=ease(shown);uOn.value=v;scene.environmentIntensity=1.05*v}
-    stroll(H[1],2.30,.95,3,1,t);
-    if(people){const w=people.walker;stroll({g:w.g,walk:1},1.45,.95,3,0,t);w.act.timeScale=lerp(.35,.78,pace);for(const p of Object.values(people))p.mix.update(dt)}
+    {const m=stroll(2.30,.95,3,t),g=H[1].g;g.position.set(m.x,0,m.z);g.rotation.y=m.a;walk(H[1],m.far*3.45+m.turns*Math.PI*2,m.amt,1)}
+    if(people){for(const p of Object.values(people))if(p!==people.walker)p.mix.update(dt);
+      // her recorded stride covers 1.4565 metres, so her feet stay where they land
+      const p=people.walker,m=stroll(1.45,.95,3,t),c=p.act.getClip().duration,k=m.far/1.4565+m.turns;p.g.position.set(m.x,0,m.z);p.g.rotation.y=m.a;p.mix.setTime((k-Math.floor(k))*c)}
     work(H[0],T1,1,.5);work(H[2],T1,4,.9);sit(H[3],T1,0);H[3].hd.rotation.y=-.55+Math.sin(T1*.4)*.2;point(H[4],T1);sit(H[5],T1,4.1);sit(H[6],T1,1);chat(H[7],T1,5);
     // the big arm sets a part down between the engineer and the robot; the small one stacks a model
     {const u=(T1/7)%1,q=ease(part(.10,.40,u))-ease(part(.62,.92,u));hand.set(lerp(-3.75,-2.75,q),lerp(1.02,1.34,q)+Math.sin(q*Math.PI)*.42,lerp(-17.5,-17.35,q));maker.reach(hand.x,hand.y+.10,hand.z,DOWN);carry.position.copy(hand)}
     {const u=(T1/5+.3)%1,q=ease(part(.12,.42,u))-ease(part(.60,.90,u));hand.set(lerp(1.02,1.705,q),lerp(.825,.885,q)+Math.sin(q*Math.PI)*.22,lerp(-5.0,-4.90,q));helper.reach(hand.x,hand.y+.03,hand.z,DOWN);bit.position.copy(hand)}
-    {const z=(T1*.7+3)%22,b=z>11,zz=b?22-z:z,ph=T1*7;dog.g.position.set(3.42+Math.sin(T1*.3)*.15,0,-18.8+zz);dog.g.rotation.y=b?Math.PI:0;dog.b.position.y=.55+Math.sin(ph*2)*.012;dog.L.forEach(([j,k],i)=>{const p=ph+(i===0||i===3?0:Math.PI);j.rotation.x=.55+Math.sin(p)*.34;k.rotation.x=-1.05-Math.max(0,Math.cos(p))*.42})}
+    {const w=stroll(3.42,.7,3,0,11,-7.8),ph=w.far*10+w.turns*Math.PI*4,k=w.amt;dog.g.position.set(w.x+Math.sin(T1*.3)*.15,0,w.z);dog.g.rotation.y=w.a;dog.b.position.y=.55+Math.sin(ph*2)*.012*k;dog.L.forEach(([j,l],i)=>{const p=ph+(i===0||i===3?0:Math.PI);j.rotation.x=.55+Math.sin(p)*.34*k;l.rotation.x=-1.05-Math.max(0,Math.cos(p))*.42*k})}
     // the arm brings cups from the machine to the counter
-    {const u=(T1/6)%1,q=ease(part(.08,.42,u))-ease(part(.58,.92,u));hand.set(lerp(11.9,12.7,q),1.30+Math.sin(q*Math.PI)*.35,lerp(-22.5,-20.7,q));barista.reach(hand.x,hand.y+.10,hand.z,DOWN);if(u<.5)cup.position.copy(hand).y-=.03;else cup.position.set(12.7,1.13,-20.7)}
+    {const u=(T1/6)%1,q=ease(part(.08,.42,u))-ease(part(.58,.92,u));const a=-2.723+q*Math.PI;hand.set(12.3+Math.sin(a)*.985,1.30+Math.sin(q*Math.PI)*.35,-21.6+Math.cos(a)*.985);barista.reach(hand.x,hand.y+.10,hand.z,DOWN);if(u<.5)cup.position.copy(hand).y-=.03;else cup.position.set(12.7,1.13,-20.7);cup.scale.setScalar(Math.max(.001,ease(part(0,.06,u))*(1-ease(part(.93,.99,u)))))}
     ui.color.setScalar(lerp(.05,1.03,ease(part(.30,.52,t))));
   };
   const shape=tall=>{const as=tall?1.42:AS;W=tall?3.6:SW;HH=W/as;face.scale.set(W,HH,1);frame.scale.set(W+.09,HH+.09,.07);edge.scale.set(W+.03,HH+.03,.02);const k=as/AS;tx.repeat.set(k,1);tx.offset.set(1-k,0)};
