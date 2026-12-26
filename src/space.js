@@ -55,6 +55,23 @@ export function makeSpace(load){
   const prof=[[0,50.2],[.35,50.1],[.9,49.6],[1.7,48.3],[2.5,46.4],[3.2,44],[3.75,41.3],[4.15,38.4],[4.4,35.6],[4.5,33],[4.5,0]].reverse().map(p=>new T.Vector2(...p));
   const body=new T.LatheGeometry(prof,128,-Math.PI/2);{const u=body.attributes.uv,p=body.attributes.position;for(let i=0;i<u.count;i++)u.setY(i,p.getY(i)/50.2)}
   mesh(body,steel,null,ship);
+  // four steering flaps on the seam between steel and tiles: two swept ones at the nose, two larger ones at the tail.
+  // Each is a dark tiled slab with ribbed steel let into the sky side, turning on a hinge along the hull.
+  // brushed steel, stiffened by raised ribs: bright on the edge towards the light, a soft shadow behind
+  const sheet=canvas(256,1024,(x,w,h)=>{const n=18,H=h/n;for(let i=0;i<n;i++){const v=134+rnd(-13,13),g=x.createLinearGradient(0,i*H,0,(i+1)*H);[[0,1.95],[.10,1.75],[.17,.42],[.42,.86],[.8,1.05],[1,1.18]].forEach(([o,k])=>{const c=Math.min(250,v*k)|0;g.addColorStop(o,`rgb(${c},${c+3},${Math.min(255,c+9)})`)});x.fillStyle=g;x.fillRect(0,i*H,w,H+1)}
+    for(let i=0;i<1500;i++){const v=rnd()<.5?0:255;x.fillStyle=`rgba(${v},${v},${v},${rnd(.02,.07)})`;x.fillRect(rnd(w),rnd(h),rnd(20,120),1)}
+    const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'rgba(4,8,16,.62)');g.addColorStop(.35,'rgba(4,8,16,.12)');g.addColorStop(.8,'rgba(4,8,16,0)');g.addColorStop(1,'rgba(4,8,16,.30)');x.fillStyle=g;x.fillRect(0,0,w,h)});sheet.colorSpace=T.SRGBColorSpace;sheet.repeat.set(1/3.8,1/10.2);
+  const ribbed=std('#ffffff',{map:sheet,metalness:.45,roughness:.42,envMapIntensity:1.4}),flap=pts=>{
+    const poly=k=>{const n=pts.length,c=pts.map((p,i)=>{const a=pts[(i+n-1)%n],b=pts[(i+1)%n],e=[p[0]-a[0],p[1]-a[1]],f=[b[0]-p[0],b[1]-p[1]],le=Math.hypot(...e),lf=Math.hypot(...f),n1=[-e[1]/le,e[0]/le],n2=[-f[1]/lf,f[0]/lf],s=k/(1+n1[0]*n2[0]+n1[1]*n2[1]);return[p[0]+(n1[0]+n2[0])*s,p[1]+(n1[1]+n2[1])*s]});return c};
+    const slab=(p,d,z,b)=>{const g=new T.ExtrudeGeometry(new T.Shape(p.map(q=>new T.Vector2(...q))),{depth:d,bevelEnabled:!!b,bevelSize:b,bevelThickness:b,bevelSegments:3});g.translate(0,0,z);return g};
+    const L=pts[3][1]-pts[0][1],inner=poly(.24);
+    return{L,dark:merge([[slab(poly(.06),.26,-.13,.07)]]),steel:merge([[slab(inner,.03,.20,0)]])}};
+  const flaps=[];for(const[pts,x,y,lean]of[[[[.25,-.15],[3.28,-1.18],[3.76,1.17],[.25,7.5]],4.12,38.4,.20],[[[.25,-.1],[3.3,-.1],[3.3,5.4],[.25,10]],4.55,2.7,0]]){const F=flap(pts);
+    for(const s of[-1,1]){const side=new T.Group();side.position.set(s*x,y,0);side.rotation.z=s*lean;ship.add(side);
+      // the fairing that covers the hinge, and the hinge itself
+      const fair=new T.SphereGeometry(1,24,24);fair.scale(.42,F.L*.60,.52);mesh(fair,tile,[-s*.12,F.L*.50,0],side);mesh(cyl(.20,.20,F.L*.96,16),dark,[s*.18,F.L*.5,0],side);
+      const turn=new T.Group();side.add(turn);turn.position.x=s*.18;for(const[g,mt]of[[F.dark,tile],[F.steel,ribbed]]){let k=g;if(s<0){k=g.clone();k.scale(-1,1,1);const i=k.index;if(i){for(let j=0;j<i.count;j+=3){const a=i.getX(j);i.setX(j,i.getX(j+1));i.setX(j+1,a)}}else for(const a of Object.values(k.attributes))for(let j=0;j<a.count;j+=3)for(let c=0;c<a.itemSize;c++){const v=a.getComponent(j,c);a.setComponent(j,c,a.getComponent(j+1,c));a.setComponent(j+1,c,v)}}mesh(k,mt,null,turn)}
+      flaps.push([turn,s])}}
   // engines
   const bell=(r,h)=>new T.LatheGeometry([[.28,1],[.34,.85],[.55,.6],[.78,.3],[.95,.08],[1,0],[.94,0],[.7,.3],[.3,.8]].map(p=>new T.Vector2(p[0]*r,p[1]*h)),40);
   mesh(cyl(4.3,4.3,.4,48),dark,[0,.6,0],ship);const bm=std('#8b8f95',{metalness:1,roughness:.3,side:T.DoubleSide});
@@ -76,7 +93,7 @@ export function makeSpace(load){
     const gm=new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 v;void main(){float y=v.y+.28;vec3 c=vec3(.004,.007,.014);c+=vec3(.05,.10,.20)*smoothstep(0.,-.35,y);c+=vec3(.35,.72,1.5)*exp(-abs(y)*22.)*(.35+1.8*pow(max(dot(normalize(v.xz),normalize(vec2(-.36,-.93))),0.),3.));gl_FragColor=vec4(c,1.);}`});
     mesh(new T.SphereGeometry(50,64,48),gm,null,env);e([60,46,34],[-14,-4,-34],[3,3,3]);e([2.6,3,3.8],[-30,14,14],[9,9,9]);e([1.1,1.0,1.2],[26,20,20],[8,8,8])}
   near.userData.env=env;
-  const key=new T.DirectionalLight('#ffd9b0',5.5);near.add(key,key.target);near.add(new T.HemisphereLight('#0a1020','#29507e',1.1));
+  const key=new T.DirectionalLight('#ffd9b0',3.4);near.add(key,key.target);const fill=new T.DirectionalLight('#c4d6f5',1.05);fill.position.set(-30,35,80);near.add(fill,fill.target);near.add(new T.HemisphereLight('#0a1020','#29507e',1.1));
 
   // ---- the camera. Orbit first, then a fall to Singapore.
   const q=new T.Quaternion(),basis=new T.Matrix4(),frame=new T.Quaternion(),look=new T.Matrix4(),tmp=V(),up=V(),e=new T.Euler();
@@ -100,7 +117,8 @@ export function makeSpace(load){
     near.userData.sun.visible=camE.position.clone().addScaledVector(sunE,-camE.position.dot(sunE)).length()>R*1.002;
     key.position.copy(sl).multiplyScalar(100);
     // the ship hangs to the right of the headline, nose towards the horizon
-    sy.set(-.66,.14+Math.sin(T1*.13)*.012,-.80).normalize();sz.set(.35,.92,-.05).addScaledVector(sy,-sz.dot(sy)).normalize();sx.crossVectors(sy,sz);ship.quaternion.setFromRotationMatrix(m4.makeBasis(sx,sy,sz));ship.position.set(37,-8,8);
+    sy.set(-.66,.14+Math.sin(T1*.13)*.012,-.80).normalize();flaps.forEach(([f,s],i)=>f.rotation.y=-s*(.10+.07*Math.sin(T1*.45+i*1.3)));
+    sz.set(-.30,.42,.86).addScaledVector(sy,-sz.dot(sy)).normalize();sx.crossVectors(sy,sz);ship.quaternion.setFromRotationMatrix(m4.makeBasis(sx,sy,sz));ship.position.set(37,-8,8);
     // three satellites fly in line, far beyond the ship and never near it
     for(let i=0;i<SATS;i++){const[a,b,c]=(tall?TALL:LINE)[i];tmp.set(a+Math.sin(T1*.05+i)*1.2,b+Math.sin(T1*.07+i*2.1)*.5,c);
       dq.setFromEuler(e.set(.62+.05*Math.sin(i*5+T1*.11),.95+.06*Math.sin(i*2.3+T1*.08),.10,'YXZ'));m4.compose(tmp,dq,sx.set(1,1,1));
