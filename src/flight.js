@@ -32,7 +32,9 @@ export async function createFlight(canvas,{base='',screen}={}){
     v=clamp(v,FLOOR,W*H>most?1.35:1);if(Math.abs(v-q)>.02){from=v>q?q:0;api.quality=v;since=now;n=late=0}};
   const api={size,gl,get quality(){return q},set quality(v){if(v!==q){q=v;inner()}},info:()=>gl.info.render,lowPower(){mirror=false},full(){mirror=true;api.quality=1},
     ready:Promise.all(wait),
-    async build(){const K=bake(gl,small);K.small=small;city=makeCity(K,pm);city.refl.value=rt.texture;room=makeRoom(load,pm,screen,small);inner();await Promise.all(wait);
+    async build(){const K=bake(gl,small);K.small=small;city=makeCity(K,pm);city.refl.value=rt.texture;room=makeRoom(load,pm,screen,small,gl,base);inner();await Promise.all(wait);
+      // the office, its light and its people come in the background. The flight does not wait long for them.
+      const full=room.arrive();await Promise.race([full,new Promise(r=>setTimeout(r,2500))]);
       // compile everything before it is needed, without blocking the page
       for(const[s,c]of[[city.scene,city.cam],[room.scene,room.cam]])if(gl.compileAsync)await (gl.setRenderTarget(post.main),gl.compileAsync(s,c)).catch(()=>{});
       // draw a few moments out of sight, so that nothing has to load mid-flight, and time the heaviest one to pick a resolution
@@ -56,6 +58,7 @@ export async function createFlight(canvas,{base='',screen}={}){
       if(!hidden)post.run();return m},
     // one frame of the live page: draws it, times it and adjusts
     play(p,sec,now){const m=api.render(p,sec);if(api.built)tune(now);return m},
+    parts:()=>({space,city,room,post}),
     screenRect:()=>room&&room.rect(state.w,state.h)};
   return api;
 }

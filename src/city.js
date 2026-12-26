@@ -39,7 +39,7 @@ vec3 wall(vec3 n,vec3 vd){
   vec3 amb=UPSKY*(.62+.38*smoothstep(0.,60.,h))+vec3(.42,.19,.10)*sunny*sunny*(.35+.65*smoothstep(10.,90.,h));
   vec3 base;vec2 cs;float k;
   if(st>4.5&&st<5.5){
-    if(abs(dot(n,${AXIS}))>.75){float seam=1.-.16*bar(h/4.1,.0,.04,max(fwidth(h/4.1),1e-4));vec3 c=vec3(.52,.49,.46)*(.86+.28*nz.b)*seam;return c*(amb*1.2+vec3(.10,.27,1.)*(.30+1.25*exp(-h/46.)+.75*exp(-(200.-h)/38.))+vec3(1.,.7,.4)*.35*exp(-h/9.));}
+    if(abs(dot(n,${AXIS}))>.75){float seam=1.-.16*bar(h/4.1,.0,.04,max(fwidth(h/4.1),1e-4));vec3 c=vec3(.52,.49,.46)*(.86+.28*nz.b)*seam;return c*(amb*1.2+vec3(.30,.33,.72)*(.16+1.05*exp(-h/40.)+.50*exp(-(200.-h)/34.))+vec3(1.,.7,.4)*.35*exp(-h/9.));}
     cs=vec2(3.5,3.4);if(dot(n,${EAST})>0.){k=5.;base=vec3(.74,.70,.66);}else{k=4.;base=vec3(.050,.066,.095);}}
   else if(st<.5||st>2.5&&st<3.5){cs=vec2(3.2,4.05);k=0.;base=mix(vec3(.055,.070,.095),vec3(.10,.11,.12),tone);}
   else if(st<1.5){cs=vec2(3.5,2.9);k=1.;base=mix(vec3(.50,.50,.51),vec3(.56,.48,.41),tone);}
@@ -48,13 +48,13 @@ vec3 wall(vec3 n,vec3 vd){
   else{cs=vec2(2.4,3.9);k=6.;base=vec3(.44,.46,.49);}
   // one read of the prepared wall. Each stack of sixteen floors starts at another window, so nothing repeats.
   vec2 q=vec2(u,h)/(cs*16.),dx=dFdx(q),dy=dFdy(q);float row=floor(q.y+tone*7.);q+=vec2(floor(hash(vec2(row,vS.x*53.))*16.)/16.+vS.x,floor(tone*16.)/16.);vec4 w=textureGrad(uWall,vec3(q,k),dx*1.25,dy*1.25);if(k==4.||k==5.)w.rgb*=vec3(1.25,.92,.58);
-  float glass=w.a;vec3 e=w.rgb*2.*(.62+lit*1.55)*(k==0.||k==2.||k==6.?1.05:1.15);
+  float glass=w.a;vec3 e=w.rgb*2.*(.62+lit*1.55)*(k==0.||k==2.||k==6.?1.05*mix(vec3(1.08,.92,.74),vec3(.88,.97,1.08),smoothstep(.50,.80,fract(tone*5.7)))*(.50+.85*fract(tone*9.3)):vec3(1.15));
   #ifdef HERO
   {vec2 qh=vec2(u,h)/vec2(5.6,4.3),wd=max(fwidth(qh),1e-4);float near=1.-smoothstep(.025,.075,wd.x);if(near>0.){ // look into the rooms of the tower we fly towards
     vec2 id=floor(qh),f=fract(qh);float r2=hash(id*1.7+vS.x*13.),fl=hash(vec2(id.y,vS.x*37.)),on=step(.62,hash(vec2(floor(id.x*.5+fl*3.),id.y)+7.)*.6+fl*.4);vec3 lc=lamp(fract(r2*7.3));
     float mk=bar(qh.x,.02,.98,wd.x)*bar(qh.y,.10,.95,wd.y)*(1.-.75*bar(qh.x*2.,.48,.52,wd.x*2.));vec3 rd=vec3(dot(-vd,t),-vd.y,max(dot(vd,n),.05)),sz=vec3(5.6,4.3,9.);rd=mix(rd,vec3(1e-4),lessThan(abs(rd),vec3(1e-4)));vec3 p=vec3(f*sz.xy,0.);
     vec3 tt=(step(0.,rd)*sz-p)/rd;float m=min(tt.x,min(tt.y,tt.z));vec3 h3=p+rd*m;vec3 rc=lc*(.26+.20*r2);
-    if(m==tt.y&&rd.y>0.)rc=lc*(.30+2.*smoothstep(.10,.05,abs(fract(h3.z/2.6)-.5))*step(.5,h3.x)*step(h3.x,sz.x-.5));else if(m==tt.y)rc*=.30+.25*step(.5,fract(h3.x*.5+floor(h3.z*.5)*.5));else if(m==tt.x)rc*=.55+.10*step(.5,fract(h3.z*.4));
+    if(m==tt.y&&rd.y>0.)rc=lc*(.30+2.*smoothstep(.10,.05,abs(fract(h3.z/2.6)-.5))*step(.5,h3.x)*step(h3.x,sz.x-.5));else if(m==tt.y)rc*=.34+.05*step(.5,fract(h3.x*.5+floor(h3.z*.5)*.5));else if(m==tt.x)rc*=.55+.10*step(.5,fract(h3.z*.4));
     else{float dk=step(h3.y,1.1+.5*hash(vec2(floor(h3.x*1.4),id.x)))*step(.35,hash(vec2(floor(h3.x*1.4),id.y+id.x)));rc=mix(rc*(.8+.4*step(.5,hash(vec2(floor(h3.x*.8),id.y)))),rc*.16,dk);}
     e=mix(e,rc*(1.12-h3.z/16.)*on*mk+lc*.012*mk,near);glass=mix(glass,mk,near);}}
   base=vec3(.05,.07,.10);
@@ -104,7 +104,7 @@ export function makeCity(baked,pm){
       float road(vec2 p,float cell,float wd){vec2 f=abs(fract(p/cell)-.5)*cell,w=fwidth(p)+.01;vec2 l=1.-smoothstep(wd-w,wd+w,cell*.5-f);return max(l.x,l.y)*min(1.,wd*2./max(w.x,w.y));}
       void main(){vec2 p=vW.xz,u=planUv(p);vec4 a=texture2D(uNoise,p/310.),b=texture2D(uNoise,p/23.);vec3 c;
       vec2 e=smoothstep(vec2(0.),vec2(.03),u)*(1.-smoothstep(vec2(.97),vec2(1.),u));float in1=e.x*e.y;
-      vec3 near=texture2D(uMap,u).rgb;near*=(.72+.56*b.b)*(.85+.3*a.b);near*=UPSKY*2.1+street(p)*1.5;
+      vec3 near=texture2D(uMap,u).rgb;near*=(.72+.56*b.b)*(.85+.3*a.b);near*=UPSKY*2.1+street(p)*2.3;
       vec2 g=mat2(${C.toFixed(4)},${S.toFixed(4)},${(-S).toFixed(4)},${C.toFixed(4)})*p;float r=road(g,${CELL}.,3.6),big=road(g+37.,${CELL*5}.,8.);
       vec3 far=mix(vec3(.11,.12,.12),vec3(.035,.075,.040),smoothstep(.40,.56,a.b))*(UPSKY+.03);far+=vec3(1.,.60,.28)*r*.07+vec3(1.,.56,.24)*big*.12;
       c=mix(far,near,in1);if(vN.y<.5)c=vec3(.26,.24,.22)*(UPSKY+street(p)*.6);gl_FragColor=vec4(haze(c,vV),1.);}`});
@@ -191,7 +191,7 @@ export function makeCity(baked,pm){
     if(x>-560&&x<-250&&n>200&&n<560){if(x<-430||x>-330)green();continue}                      // the Padang and Esplanade Park
     if(x>1400&&x<2400&&n>1500&&n<2500)continue;
     const cbd=Math.exp(-(((x+860)/330)**2)-(((n+480)/440)**2)),orch=Math.exp(-(((x+1900)/700)**2)-(((n-1900)/420)**2)),far=Math.hypot(x,n);
-    if(cbd>.22){if(v<.72){const h=24+cbd*rnd(30,130);add(x,n,rnd(26,40),rnd(24,38),h,v2<.4?0:v2<.8?2:7,rnd(.28,.46))}else green();continue}
+    if(cbd>.22){if(v<.90){const h=24+cbd*rnd(40,150);add(x,n,rnd(26,40),rnd(24,38),h,v2<.4?0:v2<.8?2:7,rnd(.28,.46))}else green();continue}
     if(orch>.25&&v<.7){add(x,n,rnd(28,44),rnd(24,34),rnd(50,140),v2<.4?2:v2<.7?0:1,.36);continue}
     if(far<1900){if(v<.55){const h=rnd(9,18);add(x,n,rnd(34,50),rnd(14,20),h,4,.5)}else if(v<.68)add(x,n,rnd(30,44),rnd(18,28),rnd(30,84),v2<.5?1:2,.36);else green();continue}
     if(v<.26){if(k%2)continue;add(x,n,rnd(74,104),12,rnd(36,64),1,.30,GRID+(v2<.35?1.571:0))}
@@ -199,6 +199,10 @@ export function makeCity(baked,pm){
     else if(v<.58)add(x,n,rnd(24,46),rnd(14,28),rnd(8,18),4,.3);
     else green();
   }
+  // podiums, arcades and car parks: towers in the business district stand on something
+  for(const[x,n,r]of taken.slice()){if(r>44||r<28||!(x<-250&&n>-1200&&n<0||x>-420&&x<-60&&n<-600)||shore(x,n)<r*1.5||Math.hypot(x-HERO.x,n+HERO.z)<8)continue;add(x+rnd(-5,5),n+rnd(-5,5),r*rnd(1.7,2.05),r*rnd(1.5,1.8),rnd(9,19),2,.80,n<-600&&x>-420?.30:GRID)}
+  // the blocks behind the financial centre
+  for(const[x,n,w,d,h,st]of[[-190,-930,46,30,142,2],[-118,-890,30,44,118,0],[-215,-1010,44,34,176,0],[-120,-1000,40,34,96,2],[-330,-960,42,36,205,0],[-395,-900,40,36,168,7],[-420,-1010,44,36,190,0],[-300,-1060,46,30,140,1],[-200,-1110,50,28,120,1],[-90,-1090,46,28,104,1],[-50,-960,34,34,82,2],[-470,-800,38,34,150,7],[-450,-900,36,34,132,0]]){if(taken.every(t=>Math.hypot(t[0]-x,t[1]-n)>t[2]+14)&&inside(x,n)&&shore(x,n)>40){plain(x,n,w,d,h,st,rnd(.34,.50),.30);add(x,n,w*1.35,d*1.4,rnd(8,15),2,.8,.30)}}
   const boxes=(list,parent)=>{const g=box(1,1,1);g.translate(0,.5,0);const o=new T.InstancedMesh(g,bldMat(),list.length),a=new Float32Array(list.length*4);list.forEach((b,i)=>{place(o,i,b[0],b[1],turn(b[2]));a.set(b[3],i*4)});g.setAttribute('aS',new T.InstancedBufferAttribute(a,4));o.frustumCulled=false;parent.add(o)};
   // only what stands near the bay is drawn a second time for the reflection
   const nearBay=b=>Math.hypot(b[0][0]+250,b[0][2]-100)<1150;boxes(B.filter(nearBay),W);boxes(B.filter(b=>!nearBay(b)),U);for(const b of B)if(Math.hypot(b[0][0],b[0][2])<2200&&b[1][1]>22&&b[1][0]<60)rooftop(b[0][0],b[1][1]+2,b[0][2],Math.min(b[1][0],b[1][2])*.52,b[2]);inst(box(1,1,1),std('#ffffff',{roughness:.8}),eq,U);
@@ -214,15 +218,15 @@ export function makeCity(baked,pm){
    for(const[x,n,w,d,h,c]of[[-690,-500,44,38,170,blue],[-662,-262,46,34,150,mag],[-975,-140,56,24,190,blue],[-575,-92,38,36,168,ice],[-930,-970,40,30,230,blue],[-606,-128,18,34,146,red],[-705,-640,46,34,134,ice]]){const q=turn(GRID);for(const e of[-1,1]){const p=V(e*w/2,0,d/2).applyQuaternion(q);N(x+p.x,n-p.z,2+h/2,.7,h,.7,GRID,c.map(v=>v*.55))}}
    inst(box(1,1,1),new T.MeshBasicMaterial({color:'#ffffff'}),neon,W)}
   // streets of lights that run on to the horizon
-  for(let i=0;i<5200;i++){const g=rnd()<.5,u=(Math.floor(rnd(-46,46))+.5)*CELL,v=rnd(-5400,5400),gx=g?u:v,gz=g?v:u,x=C*gx+S*gz,n=S*gx-C*gz;if(Math.hypot(x,n)<900||n>5400||!inside(x,n))continue;const r=rnd();L.push({a:[x,9,-n],c:r<.72?[2.3,1.25,.45]:r<.94?[2.2,2.0,1.6]:r<.97?[.4,1.4,2.8]:[2.8,.3,.4],s:rnd(3.5,6)})}
+  for(let i=0;i<8200;i++){const g=rnd()<.5,u=(Math.floor(rnd(-46,46))+.5)*CELL,v=rnd(-5400,5400),gx=g?u:v,gz=g?v:u,x=C*gx+S*gz,n=S*gx-C*gz;if(Math.hypot(x,n)<900||n>5400||!inside(x,n))continue;const r=rnd();L.push({a:[x,9,-n],c:r<.72?[2.3,1.25,.45]:r<.94?[2.2,2.0,1.6]:r<.97?[.4,1.4,2.8]:[2.8,.3,.4],s:rnd(3.5,6)})}
 
   // the tower at the end of the flight, with its robot floor cut open
-  {const H=HERO,[fx,fz]=H.face,cut=`{vec2 q=vW.xz-vec2(${fx.toFixed(3)},${fz.toFixed(3)});float o=dot(q,vec2(${HN[0].toFixed(5)},${HN[1].toFixed(5)})),a=dot(q,vec2(${(-HN[1]).toFixed(5)},${HN[0].toFixed(5)}));if(o>-1.&&abs(a)<17.&&vW.y>${H.floor}.&&vW.y<${(H.floor+4.1).toFixed(2)})discard;}`;
+  {const H=HERO,[fx,fz]=H.face,cut=`{vec2 q=vW.xz-vec2(${fx.toFixed(3)},${fz.toFixed(3)});float o=dot(q,vec2(${HN[0].toFixed(5)},${HN[1].toFixed(5)})),a=dot(q,vec2(${(-HN[1]).toFixed(5)},${HN[0].toFixed(5)}));if(o>-1.&&abs(a)<17.&&vW.y>${H.floor}.&&vW.y<${(H.floor+3.42).toFixed(2)})discard;}`;
    // one long side leans in towards a sharp glass crown
    const n0=own.p.length,rg=(l,y0,y1)=>[[-l,20,y1+(y1>200?5:0)],[27,20,y0],[27,-20,y0],[-l-3,-20,y1],[-l-3,12,y1]];
    loft(H.x,-H.z,H.rot,[.37,3,.40,0],[rg(29,0,0),rg(25,70,70),rg(20,140,140),rg(14,H.h-6,H.h)]);
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(own.p.splice(n0),3));g.setAttribute('normal',new T.Float32BufferAttribute(own.n.splice(n0),3));g.setAttribute('aS',new T.Float32BufferAttribute(own.s.splice(n0/3*4),4));mesh(g,bldMat({own:1,hero:1,cut}),null,W);
-   const G=new T.Group();G.position.set(fx,0,fz);G.rotation.y=H.rot;W.add(G);const fin=std('#5f7288',{metalness:.6,roughness:.5}),F=[];for(const a of[-17.2,17.2])F.push([box(.4,4.7,.5),[a,H.floor+2.05,.1]]);for(let i=1;i<27;i++)F.push([box(41,.16,.5),[6.5,i*8.6,.2]]);mesh(merge(F),fin,null,G);
+   const G=new T.Group();G.position.set(fx,0,fz);G.rotation.y=H.rot;W.add(G);const fin=std('#5f7288',{metalness:.6,roughness:.5}),F=[];for(const a of[-17.2,17.2])F.push([box(.4,3.7,.5),[a,H.floor+1.7,.1]]);for(let i=1;i<27;i++)F.push([box(41,.16,.5),[6.5,i*8.6,.2]]);mesh(merge(F),fin,null,G);
    mesh(box(34,.22,.3),new T.MeshBasicMaterial({color:new T.Color(2.0,1.6,1.05),fog:false}),[0,H.floor-.35,.3],G);beacon(H.x-8,-H.z,H.h)}
   {const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(own.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(own.n,3));g.setAttribute('aS',new T.Float32BufferAttribute(own.s,4));mesh(g,bldMat({own:1}),null,W)}
 
@@ -242,7 +246,7 @@ export function makeCity(baked,pm){
      if(i){for(let j=0;j<M;j++){const a=(i-1)*(M+1)+j,b=i*(M+1)+j;I.push(a,a+1,b,b,a+1,b+1)}const a=2*i-2;ci.push(a,a+2,a+1,a+1,a+2,a+3)}}
    const mk=(p,i)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(i);g.computeVertexNormals();return g};
    const hm=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:'varying vec3 vP,vN,vV;void main(){vP=position;vN=normal;vec4 w=modelMatrix*vec4(position,1.);vV=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}',
-     fragmentShader:SKY+HAZEGLSL+'varying vec3 vP,vN,vV;void main(){vec3 n=normalize(vN);if(n.y>0.)n=-n;vec3 v=-normalize(vV);float d=clamp(-n.y,0.,1.);vec3 c=vec3(.42,.43,.47)*(vec3(.05,.08,.20)*(1.3-d*.7)+vec3(.13,.24,1.)*(.22+1.05*d*d));vec3 r=reflect(-v,n);c+=skyCol(vec3(r.x,abs(r.y)+.02,r.z))*(.05+.5*pow(1.-max(dot(n,v),0.),4.));gl_FragColor=vec4(haze(c,vV),1.);}'});
+     fragmentShader:SKY+HAZEGLSL+'varying vec3 vP,vN,vV;void main(){vec3 n=normalize(vN);if(n.y>0.)n=-n;vec3 v=-normalize(vV);float d=clamp(-n.y,0.,1.);vec3 c=vec3(.42,.43,.47)*(vec3(.05,.08,.20)*(1.3-d*.7)+vec3(.42,.40,.74)*(.20+.80*d*d));vec3 r=reflect(-v,n);c+=skyCol(vec3(r.x,abs(r.y)+.02,r.z))*(.05+.5*pow(1.-max(dot(n,v),0.),4.));gl_FragColor=vec4(haze(c,vV),1.);}'});
    mesh(mk(P,I),hm,null,mbs);mesh(mk(cap,ci),std('#4a4640',{side:T.DoubleSide,roughness:.9,emissive:'#7a5530',emissiveIntensity:.25}),null,mbs);
    const[px,pn]=along(-20,-9);mesh(box(5,.5,146),glow(.30,1.15,1.5),[px,209,-pn],mbs,[0,-ma,0]);
    for(let i=0;i<110;i++){const s=rnd(-146,150),[x,n]=along(s,rnd(0,14));trees.push([x,n,rnd(1.4,2.6),208])}
@@ -300,8 +304,8 @@ export function makeCity(baked,pm){
    for(const[q,y]of[[6.2,.862],[9.5,.94],[14.5,1]]){const g=new T.TorusGeometry(q,.2,4,44);g.rotateX(1.571);ribs.push([g,[0,y*42,0]])}
    const T1=[[705,-455,50],[672,-430,42],[738,-482,42],[690,-500,37],[728,-425,37],[655,-470,30],[752,-440,30],[700,-405,30],[668,-515,25],[765,-515,25],[640,-440,25],[718,-530,30],[860,-560,30],[885,-590,25],[905,-545,37],[600,-330,30],[585,-360,25],[620,-300,37]];
    const gr=merge(ribs);
-   const li=T1.map(([x,n,h])=>[[x,3,-n],[h/42,h/42,h/42]]);inst(trunk,new T.MeshStandardMaterial({color:'#2b4a33',roughness:.9,emissive:'#6a1f9a',emissiveIntensity:.85}),li,U);
-   inst(gr,new T.MeshStandardMaterial({color:'#b48ae0',emissive:'#7f34c4',emissiveIntensity:.62,roughness:.5}),li,U);
+   const li=T1.map(([x,n,h])=>[[x,3,-n],[h/42,h/42,h/42]]);inst(trunk,new T.MeshStandardMaterial({color:'#2b4a33',roughness:.9,emissive:'#5a2a86',emissiveIntensity:.55}),li,U);
+   inst(gr,new T.MeshStandardMaterial({color:'#b48ae0',emissive:'#8a4ac0',emissiveIntensity:.40,roughness:.5}),li,U);
    // planted canopies between the branches
    inst(new T.LatheGeometry([[3,.70],[4.4,.79],[6.1,.857],[8.5,.915],[11,.962],[14.3,.997]].map(p=>new T.Vector2(p[0],p[1]*42)),32),new T.MeshStandardMaterial({color:'#3a5a34',emissive:'#5a2a92',emissiveIntensity:.42,roughness:.9,side:T.DoubleSide,transparent:true,opacity:.5,depthWrite:false}),li,U);
    for(const[x,n,h]of T1){for(let i=0;i<26;i++){const a=i/26*6.283,q=14.4*h/42;L.push({a:[x+Math.cos(a)*q,3+h,-n+Math.sin(a)*q],c:i%2?[1.9,.7,3.0]:[1.0,1.2,3.4],s:1.3})}L.push({a:[x,8,-n],c:[1.0,.35,1.7],s:24});L.push({a:[x,3+h*.8,-n],c:[.55,.2,1.0],s:20})}
@@ -354,6 +358,11 @@ export function makeCity(baked,pm){
   // street trees around the hotel and on the open land behind the towers
   for(let i=0;i<260;i++){const s=rnd(-250,240),[x,n]=along(s,rnd()<.5?rnd(48,64):rnd(70,96));if(inside(x,n)&&shore(x,n)>10&&x<540)trees.push([x,n,rnd(4,7)])}
   for(let i=0;i<1500;i++){const x=rnd(-1500,60),n=rnd(-1750,-640);if(vnoise2(x*.009+4,n*.009)>.42&&inside(x,n)&&shore(x,n)>12&&taken.every(t=>Math.hypot(t[0]-x,t[1]-n)>t[2]+8))trees.push([x,n,rnd(4,8.5)])}
+  for(let i=-16;i<3;i++)for(let k=-1000;k<1100;k+=15)for(const o of[-9,9])for(const g of[0,1]){if(rnd()<.3)continue;const gx=g?k:i*CELL+o,gz=g?-i*CELL+o:-k,x=C*gx+S*gz,n=S*gx-C*gz;
+    if(x<-1000||x>60||n<-1250||n>-560&&x>-420||n>200||!inside(x,n)||shore(x,n)<30||taken.some(t=>Math.hypot(t[0]-x,t[1]-n)<t[2]*.9))continue;trees.push([x,n,rnd(3.2,5.4)]);if(k%60===0)L.push({a:[x,7,-n],c:[2.4,1.7,1.0],s:2.6})}
+  // cars on the streets of the business district
+  for(let i=0;i<420;i++){const g=rnd()<.5,u=Math.floor(rnd(-14,3))*CELL,k=rnd(-900,900),w=rnd()<.5?1:-1,at=(q)=>{const gx=g?q:u+w*2.6,gz=g?-u+w*2.6:-q;return[C*gx+S*gz,S*gx-C*gz]},[x,n]=at(k),[x2,n2]=at(k+w*90);
+    if(x<-1050||x>80||n<-1250||n>-560&&x>-420||n>200||!inside(x,n)||!inside(x2,n2)||shore(x,n)<34||taken.some(t=>Math.hypot(t[0]-x,t[1]-n)<t[2]||Math.hypot(t[0]-x2,t[1]-n2)<t[2]))continue;const p=rnd();L.push({a:[x,3.6,-n],b:[x2,3.6,-n2],c:rnd()<.5?[2.6,.30,.12]:[3.0,2.5,1.7],s:1.7,v:.10,p})}
   // light on Marina Bay Sands from the plaza, planes on approach to Changi
   for(let i=0;i<5;i++){const y=560+i*170;L.push({a:[2600+i*1500,y,-2600-i*150],c:[4,3.8,3.4],s:11},{a:[2600+i*1500,y,-2612-i*150],c:[5,.3,.3],s:7,k:.8})}
   lights(L.concat(roofs),W,{fog:1});
@@ -361,7 +370,7 @@ export function makeCity(baked,pm){
   map.value=plan(BK.small?1024:2048,x=>{const N=(x0,n0,w,h,c)=>{x.fillStyle=c;x.fillRect(x0,-n0-h,w,h)};
     x.fillStyle='#6d6c68';x.fillRect(PLAN.x0,PLAN.z0,PLAN.w,PLAN.h);
     // paving, block by block, then streets with a paler centre line
-    x.save();x.rotate(-GRID);for(let i=-26;i<26;i++)for(let j=-26;j<26;j++){const v=rnd();x.fillStyle=v<.30?'#4f6a45':v<.6?'#75726c':v<.8?'#83807a':'#5e6064';x.fillRect(i*CELL+7,j*CELL+7,CELL-14,CELL-14);for(let q=0;q<5;q++){x.fillStyle=rnd()<.5?'#55704a':'#8a867e';x.fillRect(i*CELL+10+rnd(76),j*CELL+10+rnd(76),rnd(8,26),rnd(8,26))}}
+    x.save();x.rotate(-GRID);for(let i=-26;i<26;i++)for(let j=-26;j<26;j++){const v=rnd();x.fillStyle=v<.14?'#3c5236':v<.5?'#6b6964':v<.75?'#7c7973':'#565a5f';x.fillRect(i*CELL+7,j*CELL+7,CELL-14,CELL-14);for(let q=0;q<5;q++){x.fillStyle=rnd()<.3?'#425a3a':'#85817a';x.fillRect(i*CELL+10+rnd(76),j*CELL+10+rnd(76),rnd(8,26),rnd(8,26))}}
     for(let i=-27;i<27;i++){x.fillStyle='#4b4c4f';x.fillRect(i*CELL-5,-3400,10,6800);x.fillRect(-3400,i*CELL-5,6800,10);x.fillStyle='#8f8a7c';x.fillRect(i*CELL-.4,-3400,.8,6800);x.fillRect(-3400,i*CELL-.4,6800,.8)}x.restore();
     // the gardens and the open lawns south of the hotel
     x.fillStyle='#3d5a34';lawn(x);
@@ -375,10 +384,10 @@ export function makeCity(baked,pm){
     x.shadowColor='rgba(0,0,0,.85)';x.shadowBlur=BK.small?14:26;x.fillStyle='rgba(10,12,16,.75)';for(const t of taken){x.beginPath();x.arc(t[0],-t[1],t[2]*.62,0,7);x.fill()}for(const b of B){if(Math.abs(b[0][0])>1700||Math.abs(b[0][2])>1700)continue;x.save();x.translate(b[0][0],b[0][2]);x.rotate(-b[2]);x.fillRect(-b[1][0]/2,-b[1][2]/2,b[1][0],b[1][2]);x.restore()}x.shadowBlur=0});
   light.value=plan(BK.small?512:1024,x=>{x.fillStyle='#150f09';x.fillRect(PLAN.x0,PLAN.z0,PLAN.w,PLAN.h);x.globalCompositeOperation='lighter';const dot={};
     // streets glow along their length, but not across the lawns
-    x.globalAlpha=.42;x.save();x.rotate(-GRID);x.fillStyle='#ffb87c';for(let i=-34;i<34;i++){x.fillRect(i*CELL-9,-3400,18,6800);x.fillRect(-3400,i*CELL-9,6800,18)}x.restore();x.globalAlpha=1;x.globalCompositeOperation='source-over';x.fillStyle='#150f09';lawn(x);x.globalCompositeOperation='lighter';
+    x.globalAlpha=.34;x.save();x.rotate(-GRID);x.fillStyle='#ffc590';for(let i=-34;i<34;i++){x.fillRect(i*CELL-9,-3400,18,6800);x.fillRect(-3400,i*CELL-9,6800,18)}x.restore();x.globalAlpha=1;x.globalCompositeOperation='source-over';x.fillStyle='#150f09';lawn(x);x.globalCompositeOperation='lighter';
     const blob=(X,Z,r,c,k)=>{const m=Math.max(...c),h=c.map(v=>Math.round(Math.pow(v/m,.6)*7)*36),id=h.join();const d=dot[id]||(dot[id]=(()=>{const o=document.createElement('canvas');o.width=o.height=64;const g=o.getContext('2d'),q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,`rgba(${id},1)`);q.addColorStop(.35,`rgba(${id},.42)`);q.addColorStop(1,`rgba(${id},0)`);g.fillStyle=q;g.fillRect(0,0,64,64);return o})());x.globalAlpha=k;x.drawImage(d,X-r,Z-r,r*2,r*2)};
     for(const l of L)if(!l.b&&l.a[1]<16&&l.s>=1.5)blob(l.a[0],l.a[2],l.s>8?30:19,l.c,l.s>8?.10:.34);
-    for(const t of taken)blob(t[0],-t[1],t[2]*1.7,[1,.72,.42],.50);for(const b of B)if(Math.hypot(b[0][0],b[0][2])<1900)blob(b[0][0],b[0][2],Math.max(b[1][0],b[1][2])*.95,[1,.68,.36],.26);
+    for(const t of taken)blob(t[0],-t[1],t[2]*2.,[1,.78,.52],.62);for(const b of B)if(Math.hypot(b[0][0],b[0][2])<1900)blob(b[0][0],b[0][2],Math.max(b[1][0],b[1][2])*.95,[1,.68,.36],.26);
     x.globalAlpha=1;x.globalCompositeOperation='source-over'});light.value.colorSpace=T.NoColorSpace;
 
   // ---- delivery drones that cross the bay with us

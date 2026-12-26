@@ -28,10 +28,14 @@ T.ShaderChunk.fog_vertex='#ifdef USE_FOG\nvFogV=transpose(mat3(viewMatrix))*mvPo
 T.ShaderChunk.fog_pars_fragment='#ifdef USE_FOG\nvarying vec3 vFogV;\nuniform float fogDensity;\n'+SKY+'\n#endif';
 T.ShaderChunk.fog_fragment='#ifdef USE_FOG\n{float d=length(vFogV);vec3 r=vFogV/d;float f=1.-exp(-d*fogDensity);f+=(1.-f)*smoothstep(4500.,13500.,d);gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vec3(r.x,max(r.y,.003),r.z))*(.86+.14*f*f),f);}\n#endif';
 export const HAZE=1/10000;
-export const HAZEGLSL=`vec3 haze(vec3 c,vec3 v){float d=length(v),f=1.-exp(-d*${HAZE.toFixed(8)});f+=(1.-f)*smoothstep(4500.,13500.,d);vec3 r=v/d;return mix(c,skyCol(vec3(r.x,max(r.y,.003),r.z))*(.86+.14*f*f),f);}`;
+// Two layers: the clear evening air, and the thin warm glow that hangs over lit streets.
+const AIR=`vec4 hazeAt(vec3 v){float d=length(v),f=1.-exp(-d*${HAZE.toFixed(8)});f+=(1.-f)*smoothstep(4500.,13500.,d);vec3 r=v/d,a=skyCol(vec3(r.x,max(r.y,.003),r.z))*(.86+.14*f*f);
+  float h0=cameraPosition.y/85.,h1=h0+v.y/85.,dh=h1-h0;h0=max(h0,0.);h1=max(h1,0.);float dens=abs(dh)<.02?exp(-h0):abs(exp(-h0)-exp(-h1))/abs(dh),g=.62*(1.-exp(-d*.00030*dens))*(1.-smoothstep(3500.,9000.,d));
+  float k=1.-(1.-f)*(1.-g);return vec4((a*f*(1.-g)+vec3(.34,.205,.125)*g)/max(k,1e-4),k);}`;
+export const HAZEGLSL=AIR+'vec3 haze(vec3 c,vec3 v){vec4 h=hazeAt(v);return mix(c,h.rgb,h.a);}';
 
 // the same haze worked out per corner, for things small or far enough that nobody can tell
-export const HAZEV=HAZEGLSL.replace('vec3 haze(vec3 c,vec3 v)','vec4 hazeAt(vec3 v)').replace('return mix(c,','return vec4(').replace('*(.86+.14*f*f),f)','*(.86+.14*f*f),f)');
+export const HAZEV=AIR;
 
 export const std=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.5,metalness:0,...o});
 export const mesh=(g,m,p,parent,r)=>{const o=new T.Mesh(g,m);if(p)o.position.set(...p);if(r)o.rotation.set(...r);parent&&parent.add(o);return o};
