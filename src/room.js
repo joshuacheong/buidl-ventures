@@ -19,17 +19,12 @@ export function makeRoom(load,pm,shot,small,gl,base=''){
 
   // ---- surfaces, painted once
   const paint=(w,h,f,srgb=1)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.anisotropy=small?4:8;t.wrapS=t.wrapT=T.RepeatWrapping;if(srgb)t.colorSpace=T.SRGBColorSpace;return t};
-  const grain=(x,X,Y,w,h,n,c)=>{for(let i=0;i<n;i++){const y=Y+rnd(h);x.strokeStyle=c;x.globalAlpha=rnd(.03,.15);x.lineWidth=rnd(.6,2);x.beginPath();x.moveTo(X,y);x.bezierCurveTo(X+w*.3,y+rnd(-5,5),X+w*.7,y+rnd(-5,5),X+w,y+rnd(-3,3));x.stroke()}
-    // cathedral grain: nested arches that run along the board
-    if(h>60&&rnd()<.55){const cy=Y+h*rnd(.35,.65),L=w*rnd(.3,.6),x0=X+rnd(w-L);for(let k=1;k<7;k++){x.globalAlpha=.10;x.lineWidth=1.4;x.beginPath();x.ellipse(x0,cy,L*k/6,h*.44*k/6,0,-1.35,1.35);x.stroke()}}x.globalAlpha=1};
-  const planks=paint(1024,1024,(x,w,h)=>{const rows=10,H=h/rows;for(let j=0;j<rows;j++){let X=-rnd(500);while(X<w){const L=rnd(420,720),v=rnd(-11,9);x.fillStyle=`rgb(${214+v},${190+v},${157+v*1.1})`;x.fillRect(X,j*H,L,H);x.save();x.beginPath();x.rect(X,j*H,L,H);x.clip();grain(x,X,j*H,L,H,26,'#7d5a34');x.restore();x.fillStyle='rgba(70,48,28,.5)';x.fillRect(X,j*H,1.4,H);X+=L}x.fillStyle='rgba(70,48,28,.5)';x.fillRect(0,j*H,w,1.4)}});
-  const wood=paint(512,512,(x,w,h)=>{x.fillStyle='#cfa877';x.fillRect(0,0,w,h);for(let i=0;i<5;i++){x.fillStyle=`rgba(${i%2?90:255},${i%2?60:230},${i%2?30:190},.05)`;x.fillRect(0,i*h/5,w,h/5)}grain(x,0,0,w,h,190,'#7a5229')});
-  const carpet=paint(512,512,(x,w,h)=>{x.fillStyle='#45464b';x.fillRect(0,0,w,h);for(let i=0;i<90;i++){const X=rnd(w),Y=rnd(h),r=rnd(14,52);for(let k=0;k<26;k++){const a=rnd(6.28),q=r*Math.sqrt(rnd());x.fillStyle=`rgba(26,26,30,${rnd(.25,.6)})`;const s=rnd(4,12);for(const ox of[0,-w,w])for(const oy of[0,-h,h])x.fillRect(X+Math.cos(a)*q+ox,Y+Math.sin(a)*q+oy,s,s*.55)}}for(let i=0;i<16000;i++){const v=rnd(30,120)|0;x.fillStyle=`rgba(${v},${v},${v+4},.35)`;x.fillRect(rnd(w),rnd(h),rnd(1,3),1.4)}});
-  const weave=paint(128,128,(x,w,h)=>{x.fillStyle='#e6e6e6';x.fillRect(0,0,w,h);for(let j=0;j<32;j++)for(let i=0;i<32;i++){const v=(i+j)%2?255:rnd(196,222)|0;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(i*4,j*4,3.4,3.4)}});
-
+  // photographed oak, walnut, carpet and cloth; their files come with the rest of the room
+  const photo=(n,k=1,srgb=1)=>{const t=new T.Texture();t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(k,k);t.anisotropy=small?4:8;if(srgb)t.colorSpace=T.SRGBColorSpace;photos.push([n,t]);return t},photos=[];
+  const planks=photo('floor',1.5),wood=photo('oak'),walnut=photo('walnut'),carpet=photo('carpet'),weave=photo('fabric',.9),woven=photo('fabric_n',.9,0),pile=photo('carpet_n',2,0),bump=new T.Vector2(.9,.9);
   // ---- materials that take their light from the light map (large flat things) or from the corners of the model (the rest)
   const uInv={value:R.matrixWorld.clone().invert()},uRot={value:new T.Matrix3().setFromMatrix4(R.matrixWorld)},uOn={value:1},uLM={value:null},HUB=V(0,1.7,-9.5),lit=[];
-  const baked=(o,map)=>{const k=new T.MeshStandardMaterial(o);k.defines={...k.defines,[map?'BY_MAP':'BY_CORNER']:1};lit.push(k);
+  const baked=(o,map)=>{const k=new T.MeshStandardMaterial(o);k.defines={...k.defines,[map?'BY_MAP':'BY_CORNER']:1,...(map>1&&{EVEN:1})};lit.push(k);
     k.onBeforeCompile=s=>{Object.assign(s.uniforms,{uInv,uRot,uOn,uLM});
       s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uInv;varying vec3 vL;\n#ifdef BY_MAP\nattribute vec2 aL;varying vec2 vA;\n#else\nattribute vec3 aL;varying vec3 vA;\n#endif').replace('#include <fog_vertex>','vL=(uInv*modelMatrix*vec4(transformed,1.)).xyz;vA=aL;');
       s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
@@ -43,19 +38,28 @@ varying vec3 vA;
 vec3 roomRay(vec3 p,vec3 r){vec3 l=transpose(uRot)*r;vec3 a=(vec3(17.,${TOP.toFixed(2)},0.)-p)/l,b=(vec3(-17.,0.,${(-DEEP).toFixed(2)})-p)/l,m=max(a,b);float t=max(min(min(m.x,m.y),m.z),0.);return uRot*(p+l*t-vec3(${HUB.toArray().map(v=>v.toFixed(2))}));}`)
         .replace('#include <lights_fragment_maps>',`
 #ifdef BY_MAP
-vec3 lm=texture2D(uLM,vA).rgb;{vec3 q=fract(vec3(gl_FragCoord.xyx)*.1031);q+=dot(q,q.yzx+33.33);lm+=(fract((q.x+q.y)*q.z)-.5)*.006;}
+vec3 lm;{vec3 q=fract(vec3(gl_FragCoord.xyx)*.1031);q+=dot(q,q.yzx+33.33);vec2 u=vA;
+#ifdef EVEN
+u+=(fract((q.xx+q.yz)*q.zy)-.5)*.0010;
+#endif
+lm=texture2D(uLM,u).rgb;lm+=(fract((q.x+q.y)*q.z)-.5)*.006;}
 #else
 vec3 lm=vA;
 #endif
-lm*=lm*6.;lm*=vec3(.90,1.,1.13)*1.70/(1.+lm*.62)*uOn;irradiance+=lm*PI;
+lm*=lm*6.;
+#ifdef EVEN
+lm=mix(lm,vec3(dot(lm,vec3(.3,.55,.15))),.72)*vec3(1.62,1.44,1.27);
+#endif
+// the eye adapts to the lamps: a cooler white, deeper corners
+lm*=vec3(.86,1.,1.20)*1.86*mix(.66,1.,smoothstep(0.,.85,dot(lm,vec3(.33))))/(1.+lm*.62)*uOn;irradiance+=lm*PI;
 #ifdef USE_ENVMAP
 {vec3 rv=reflect(-geometryViewDir,geometryNormal);rv=normalize(mix(rv,geometryNormal,material.roughness*material.roughness));rv=inverseTransformDirection(rv,viewMatrix);
 vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb*envMapIntensity*uOn*smoothstep(0.,.55,dot(lm,vec3(.33)));}
 #endif`)};
-    k.customProgramCacheKey=()=>map?'bm':'bc';return k};
+    k.customProgramCacheKey=()=>map?'bm'+map:'bc';return k};
   const tint=(c,o={})=>({color:c,roughness:.6,metalness:0,...o});
-  const KIND={floor:[{map:planks,color:'#f4ece2',roughness:.25},1],ceil:[tint('#fbfcff',{roughness:.95}),1],wall:[tint('#f1efea',{roughness:.9}),1],rug:[{map:carpet,roughness:1},1],white:[tint('#f1f0ec',{roughness:.32}),1],oak:[{map:wood,roughness:.42},1],oakdark:[{map:wood,color:'#8d7055',roughness:.5},1],winewall:[tint('#5c1f2b'),1],part:[{map:weave,color:'#aab3bd',roughness:.95},1],
-    black:[tint('#17181a',{roughness:.42})],steel:[tint('#c3c6ca',{roughness:.24,metalness:1})],gold:[tint('#e0a042',{roughness:.35,metalness:.6})],tan:[{map:weave,color:'#d08a4c',roughness:.8}],orange:[{map:weave,color:'#cf6630',roughness:.9}],grey:[{map:weave,color:'#7f8186',roughness:.95}],plum:[{map:weave,color:'#5f4058',roughness:.95}],wine:[{map:weave,color:'#743541',roughness:.95}],mesh:[{map:weave,color:'#33353a',roughness:.85}],slat:[{map:wood,roughness:.5}],trim:[tint('#f1f0ec',{roughness:.35})],ceramic:[tint('#f4f3f0',{roughness:.14})],pot:[tint('#3b3e44',{roughness:.65})],soil:[tint('#2b2119',{roughness:1})],leaf:[tint('#4a7a3a',{roughness:.45})]};
+  const KIND={floor:[{map:planks,color:'#dccfc0',roughness:.24},1],ceil:[tint('#fbfcff',{roughness:.95}),2],wall:[tint('#f1efea',{roughness:.9}),2],rug:[{map:carpet,normalMap:pile,roughness:1},1],white:[tint('#f1f0ec',{roughness:.32}),1],oak:[{map:wood,roughness:.42},1],oakdark:[{map:walnut,roughness:.42},1],winewall:[tint('#5c1f2b'),1],part:[{map:weave,normalMap:woven,normalScale:bump,color:'#aab3bd',roughness:.95},1],
+    black:[tint('#17181a',{roughness:.42})],steel:[tint('#c3c6ca',{roughness:.24,metalness:1})],gold:[tint('#e0a042',{roughness:.35,metalness:.6})],tan:[{map:weave,normalMap:woven,normalScale:bump,color:'#d08a4c',roughness:.8}],orange:[{map:weave,normalMap:woven,normalScale:bump,color:'#cf6630',roughness:.9}],grey:[{map:weave,normalMap:woven,normalScale:bump,color:'#7f8186',roughness:.95}],plum:[{map:weave,normalMap:woven,normalScale:bump,color:'#5f4058',roughness:.95}],wine:[{map:weave,normalMap:woven,normalScale:bump,color:'#743541',roughness:.95}],mesh:[{map:weave,normalMap:woven,normalScale:bump,color:'#33353a',roughness:.85}],slat:[{map:wood,color:'#e2c9ab',roughness:.5}],trim:[tint('#f1f0ec',{roughness:.35})],ceramic:[tint('#f4f3f0',{roughness:.14})],pot:[tint('#3b3e44',{roughness:.65})],soil:[tint('#2b2119',{roughness:1})],leaf:[tint('#4a7a3a',{roughness:.45})]};
   const GLOW={glow:[5.2,4.7,3.9],warm:[3.4,2.4,1.35],scr:[.62,.80,1.05]};
   const parts={},glows=[];let people=null,ready=0,shown=0;
   const see={glass:std('#a9c4c2',{roughness:.05,metalness:.1,transparent:true,opacity:.13,depthWrite:false}),frost:std('#cfe0da',{roughness:.35,transparent:true,opacity:.40,depthWrite:false})};
@@ -123,9 +127,9 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
   const glb=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),want={},fetched=f=>want[f]||(want[f]=fetch(base+f).then(r=>{if(!r.ok)throw 0;return r.blob()}));
   // the models are stored compressed, under a name that delivery networks keep close to the visitor
   const get=async f=>{const b=await fetched(f),raw=globalThis.DecompressionStream?await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():gunzipSync(new Uint8Array(await b.arrayBuffer())).buffer;return glb.parseAsync(raw,'')};
-  const OFFICE='media/office.bin?v=11',PEOPLE='media/people.bin?v=11';
+  const OFFICE='media/office.bin?v=13',PEOPLE='media/people.bin?v=11';
   const load3=async()=>{
-    const[off,ppl,lm]=await Promise.all([get(OFFICE),get(PEOPLE),new T.TextureLoader().loadAsync(base+'media/office-light.webp')]);
+    const one=new T.ImageBitmapLoader().setOptions({imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}),[off,ppl,lm]=await Promise.all([get(OFFICE),get(PEOPLE),new T.TextureLoader().loadAsync(base+'media/office-light.webp'),...photos.map(async([n,t])=>{t.image=await one.loadAsync(base+`media/tex/${n}.webp`);t.flipY=false;t.needsUpdate=true})]);
     lm.flipY=false;lm.colorSpace=T.NoColorSpace;lm.generateMipmaps=false;lm.minFilter=T.LinearFilter;uLM.value=lm;
     const list=[];off.scene.traverse(o=>o.isMesh&&list.push(o));const room=new T.Group();
     for(const o of list){const k=o.name.replace(/_\d+$/,''),g=o.geometry;let mt;
@@ -136,7 +140,7 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
       g.deleteAttribute('color');o.material=mt;o.renderOrder=mt.transparent?2:0;o.updateWorldMatrix(true,false);o.matrixAutoUpdate=false;o.matrix.copy(o.matrixWorld);parts[k]=o}
     for(const o of list)room.add(o);R.add(room);
     people={};for(const[k,w]of Object.entries(WHERE)){const a=ppl.scene.getObjectByName(k);if(!a)continue;const g=new T.Group();g.position.set(w[0],w[3],w[1]);g.rotation.y=w[2];a.position.y=0;g.add(a);R.add(g);const mix=new T.AnimationMixer(a),act=mix.clipAction(ppl.animations.find(c=>c.name===k));act.play();mix.setTime(rnd(4));people[k]={g,mix,act};
-      a.traverse(o=>{if(!o.isSkinnedMesh)return;o.frustumCulled=false;const n=o.material;n.metalness=0;n.envMapIntensity=1.3;if(/opacity/.test(n.name)){n.alphaTest=.42;n.transparent=false;n.side=T.DoubleSide;n.roughness=.7;n.depthWrite=true}else n.normalScale&&n.normalScale.set(.8,.8)})}
+      a.traverse(o=>{if(!o.isSkinnedMesh)return;o.frustumCulled=false;const n=o.material;n.metalness=0;n.envMapIntensity=1.75;if(/opacity/.test(n.name)){n.alphaTest=.42;n.transparent=false;n.side=T.DoubleSide;n.roughness=.7;n.depthWrite=true}else n.normalScale&&n.normalScale.set(.8,.8)})}
     blob(people.walker.g,.75,.75);
     // a look around the finished room becomes its reflections, and the light on everything that moves
     scene.updateMatrixWorld(true);const rt=new T.WebGLCubeRenderTarget(small?128:256,{type:T.HalfFloatType}),cc=new T.CubeCamera(.1,60,rt);cc.position.copy(R.localToWorld(HUB.clone()));scene.add(cc);
@@ -167,7 +171,7 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
     {const w=stroll(3.42,.7,3,0,11,-7.8),ph=w.far*10+w.turns*Math.PI*4,k=w.amt;dog.g.position.set(w.x+Math.sin(T1*.3)*.15,0,w.z);dog.g.rotation.y=w.a;dog.b.position.y=.55+Math.sin(ph*2)*.012*k;dog.L.forEach(([j,l],i)=>{const p=ph+(i===0||i===3?0:Math.PI);j.rotation.x=.55+Math.sin(p)*.34*k;l.rotation.x=-1.05-Math.max(0,Math.cos(p))*.42*k})}
     // the arm brings cups from the machine to the counter
     {const u=(T1/6)%1,q=ease(part(.08,.42,u))-ease(part(.58,.92,u));const a=-2.723+q*Math.PI;hand.set(12.3+Math.sin(a)*.985,1.30+Math.sin(q*Math.PI)*.35,-21.6+Math.cos(a)*.985);barista.reach(hand.x,hand.y+.10,hand.z,DOWN);if(u<.5)cup.position.copy(hand).y-=.03;else cup.position.set(12.7,1.13,-20.7);cup.scale.setScalar(Math.max(.001,ease(part(0,.06,u))*(1-ease(part(.93,.99,u)))))}
-    ui.color.setScalar(lerp(.05,1.03,ease(part(.30,.52,t))));
+    ui.color.setRGB(1.05,1.07,1.10).multiplyScalar(lerp(.05,1,ease(part(.30,.52,t))));
   };
   const shape=tall=>{const as=tall?1.42:AS;W=tall?3.6:SW;HH=W/as;face.scale.set(W,HH,1);frame.scale.set(W+.09,HH+.09,.07);edge.scale.set(W+.03,HH+.03,.02);const k=as/AS;tx.repeat.set(k,1);tx.offset.set(1-k,0)};
   // Everything that repeats (arm parts, robot limbs, crates) is drawn in one go per shape instead of one by one.

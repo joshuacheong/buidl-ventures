@@ -11,6 +11,8 @@ export async function createFlight(canvas,{base='',screen}={}){
   const gl=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});gl.autoClear=false;gl.setPixelRatio(1);
   const wait=[],load=(f,cb)=>{const l=new T.TextureLoader();let t;wait.push(new Promise(ok=>{t=l.load(base+f,x=>{cb&&cb(x);ok()},undefined,ok)}));return t};
   const post=makePost(gl),pm=new T.PMREMGenerator(gl);
+  // two prepared pictures the city is made with: the evening sky and the rooms behind its windows
+  const pic=f=>new T.TextureLoader().loadAsync(base+f).then(t=>{t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=T.LinearFilter;return t}),pics=Promise.all([pic('media/sky.webp'),pic('media/rooms.webp'),pic('media/tree.webp').then(t=>{t.colorSpace=T.NoColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=2;return t})]);pics.catch(()=>{});
   const space=makeSpace(load);space.near.environment=pm.fromScene(space.near.userData.env,.02,.1,200).texture;
   let city,room,W=1,H=1,mirror=true,live=false,wasWet=false,odd=false;const rt=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:2});
   const state={W:0},small=Math.min(screen_.width,screen_.height)<700;
@@ -32,7 +34,7 @@ export async function createFlight(canvas,{base='',screen}={}){
     v=clamp(v,FLOOR,W*H>most?1.35:1);if(Math.abs(v-q)>.02){from=v>q?q:0;api.quality=v;since=now;n=late=0}};
   const api={size,gl,get quality(){return q},set quality(v){if(v!==q){q=v;inner()}},info:()=>gl.info.render,lowPower(){mirror=false},full(){mirror=true;api.quality=1},
     ready:Promise.all(wait),
-    async build(){const K=bake(gl,small);K.small=small;city=makeCity(K,pm);city.refl.value=rt.texture;room=makeRoom(load,pm,screen,small,gl,base);room.ahead();inner();await Promise.all(wait);
+    async build(){const[sky,walls,tree]=await pics,K=bake(gl,small,{sky,walls,tree});K.small=small;city=makeCity(K,pm);city.refl.value=rt.texture;room=makeRoom(load,pm,screen,small,gl,base);room.ahead();inner();await Promise.all(wait);
       // the office, its light and its people come in the background. The flight does not wait long for them.
       const full=room.arrive();await Promise.race([full,new Promise(r=>setTimeout(r,2500))]);
       // compile everything before it is needed, without blocking the page

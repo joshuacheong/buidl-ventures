@@ -1,4 +1,4 @@
-3D assets on this site that were made by others
+3D assets and pictures on this site that were made by others
 
 people.bin   People and their movement are adapted from the Microsoft Rocketbox Avatar Library.
              https://github.com/microsoft/Microsoft-Rocketbox
@@ -32,3 +32,13 @@ office.bin   The lounge chairs, the potted plant and the vase of flowers are ada
              Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH, licensed under CC BY 4.0
              (https://creativecommons.org/licenses/by/4.0/). Resized, relit and recompressed.
              Everything else in the room was made for this site.
+
+sky.webp     The evening sky is adapted from "Belfast Sunset (Pure Sky)", Poly Haven, CC0 1.0.
+             https://polyhaven.com/a/belfast_sunset_puresky
+tree.webp    The trees are pictures of "Jacaranda Tree", Poly Haven, CC0 1.0.
+             https://polyhaven.com/a/jacaranda_tree
+tex/         Floor, oak, walnut and cloth are adapted from photographed materials by Poly Haven,
+             CC0 1.0: laminate_floor_02, oak_veneer_01, american_walnut_veneer, hessian_230.
+             https://polyhaven.com
+             The pile of the carpet is adapted from "Carpet 012", ambientCG, CC0 1.0.
+             https://ambientcg.com/view?id=Carpet012

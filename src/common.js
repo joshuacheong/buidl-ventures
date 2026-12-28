@@ -15,11 +15,9 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vnoise(p);p=mat2(1.6
 vec3 skyCol(vec3 d){
   float y=max(d.y,0.),c=dot(normalize(d.xz+1e-5),normalize(SUN.xz));
   float w=pow(max(c*.5+.5,0.),3.);
-  vec3 low=mix(vec3(.060,.080,.200),vec3(1.02,.46,.17),w*w*w);
-  vec3 mid=mix(vec3(.014,.040,.150),vec3(.046,.070,.225),w);
-  vec3 k=mix(vec3(.003,.012,.060),mid,exp(-y*2.6));
-  k=mix(k,low,exp(-y*mix(11.,10.,w)));
-  return k+vec3(1.,.50,.22)*pow(max(dot(d,SUN),0.),80.)*.30;
+  vec3 low=mix(vec3(.034,.040,.088),vec3(.98,.47,.19),w*w*w*w)+vec3(.09,.06,.03)*w;
+  vec3 k=mix(vec3(.060,.075,.190),vec3(.16,.13,.22),w*exp(-y*3.));
+  return mix(k,low,exp(-y*9.));
 }`;
 
 // The haze takes the colour of the sky behind it, so distance glows towards the sunset.
@@ -29,9 +27,9 @@ T.ShaderChunk.fog_pars_fragment='#ifdef USE_FOG\nvarying vec3 vFogV;\nuniform fl
 T.ShaderChunk.fog_fragment='#ifdef USE_FOG\n{float d=length(vFogV);vec3 r=vFogV/d;float f=1.-exp(-d*fogDensity);f+=(1.-f)*smoothstep(4500.,13500.,d);gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vec3(r.x,max(r.y,.003),r.z))*(.86+.14*f*f),f);}\n#endif';
 export const HAZE=1/10000;
 // Two layers: the clear evening air, and the thin warm glow that hangs over lit streets.
-const AIR=`vec4 hazeAt(vec3 v){float d=length(v),f=1.-exp(-d*${HAZE.toFixed(8)});f+=(1.-f)*smoothstep(4500.,13500.,d);vec3 r=v/d,a=skyCol(vec3(r.x,max(r.y,.003),r.z))*(.86+.14*f*f);
-  float h0=cameraPosition.y/85.,h1=h0+v.y/85.,dh=h1-h0;h0=max(h0,0.);h1=max(h1,0.);float dens=abs(dh)<.02?exp(-h0):abs(exp(-h0)-exp(-h1))/abs(dh),g=.62*(1.-exp(-d*.00030*dens))*(1.-smoothstep(3500.,9000.,d));
-  float k=1.-(1.-f)*(1.-g);return vec4((a*f*(1.-g)+vec3(.34,.205,.125)*g)/max(k,1e-4),k);}`;
+const AIR=`vec4 hazeAt(vec3 v){float d=length(v),f=1.-exp(-d*${HAZE.toFixed(8)});f+=(1.-f)*smoothstep(4500.,13500.,d);vec3 r=v/d,a=skyCol(vec3(r.x,max(r.y,.003),r.z))*(.66+.34*f*f*f);
+  float h0=cameraPosition.y/85.,h1=h0+v.y/85.,dh=h1-h0;h0=max(h0,0.);h1=max(h1,0.);float dens=abs(dh)<.02?exp(-h0):abs(exp(-h0)-exp(-h1))/abs(dh),g=.42*(1.-exp(-d*.00030*dens))*(1.-smoothstep(3500.,9000.,d));
+  float k=1.-(1.-f)*(1.-g);return vec4((a*f*(1.-g)+vec3(.30,.19,.125)*g)/max(k,1e-4),k);}`;
 export const HAZEGLSL=AIR+'vec3 haze(vec3 c,vec3 v){vec4 h=hazeAt(v);return mix(c,h.rgb,h.a);}';
 
 // the same haze worked out per corner, for things small or far enough that nobody can tell
