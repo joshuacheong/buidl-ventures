@@ -46,7 +46,11 @@ body::after{content:"";position:fixed;z-index:30;inset:0;pointer-events:none;bac
 .motion .beat:first-child{opacity:1}
 .motion .gauge{display:block;position:absolute;z-index:2;right:var(--pad);bottom:clamp(2.2rem,8svh,5.5rem);text-align:right;color:#dbe1e7}
 .gauge b{display:block;font:300 clamp(1.6rem,2.5vw,2.8rem)/1.1 "Funnel Display",Arial,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#fff}
-.motion .ui{display:block;position:absolute;z-index:3;left:50%;top:50%;height:auto;opacity:0;visibility:hidden}
+.motion .ui{display:block;position:absolute;z-index:3;left:50%;top:50%;opacity:0;visibility:hidden;color:#0b1622}
+.ui svg{display:block;width:100%}
+.ui .defs{position:absolute;width:0}
+.ui .tall{display:none}
+@media(max-aspect-ratio:1/1){.ui .wide{display:none}.ui .tall{display:block}}
 
 .motion .film .stage::before{content:"";position:absolute;z-index:2;inset:0;background:var(--day);opacity:var(--dawn,0)}
 
@@ -73,7 +77,6 @@ footer a{padding:.3rem 0}
 .products{padding:clamp(5.5rem,8vw,8rem) var(--pad) clamp(4rem,8vw,8rem)}
 .products article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(2rem,3.4vw,3.6rem) clamp(2rem,6vw,7rem);margin-top:clamp(3rem,6vw,6rem)}
 .products article>img{grid-column:1/-1;width:100%;height:auto;border-radius:10px;box-shadow:0 2rem 4rem -2.4rem #0b16228c}
-.motion .still{display:none}
 .products h3{font:300 clamp(2.4rem,4.4vw,5rem)/1 "Funnel Display",Arial,sans-serif;letter-spacing:-.035em}
 .lead{margin-top:1.4rem;max-width:34rem;font-size:clamp(1.125rem,1.4vw,1.4rem);line-height:1.45}
 .go{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.7rem;margin-top:2rem}
@@ -125,7 +128,7 @@ td:last-child{font-weight:600}
   .front h2{padding-bottom:.9rem}
   .front::after{background:linear-gradient(0deg,#030507 8%,#030507d1 38%,#03050700 68%)}
   .products article{grid-template-columns:minmax(0,1fr)}
-  .ui,.still{aspect-ratio:1.42;object-fit:cover;object-position:100% 50%}
+  .still{aspect-ratio:1.42;object-fit:cover;object-position:100% 50%}
   .products article>img:not(.still){aspect-ratio:1.14;object-fit:cover;object-position:0 0}
   dl div{grid-template-columns:7.4rem minmax(0,1fr)}
   .tabs button{flex:1 1 auto}

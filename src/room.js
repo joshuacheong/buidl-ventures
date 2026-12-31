@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {gunzipSync} from 'three/examples/jsm/libs/fflate.module.js';
 import {HERO} from './city.js';
+import {LOGO,logoShapes,logoGlow} from './logo.js';
 // A serviced-office floor inside the tower: a long oak table, lounge, booths, a reception desk, shared desks and a
 // coffee bar. The room and the light in it were worked out ahead of time by a path tracer and arrive as a model and a
 // light map, so the page only has to look them up. People, robots and arms move through it live.
@@ -12,7 +13,7 @@ const G={};const geo=(k,f)=>G[k]||(G[k]=f());
 const soft=(w,h,d,r=.03)=>{const s=new T.Shape(),a=w/2-r,b=h/2-r;s.moveTo(-a,-b);s.lineTo(a,-b);s.lineTo(a,b);s.lineTo(-a,b);const g=new T.ExtrudeGeometry(s,{depth:Math.max(.001,d-2*r),bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:3});g.translate(0,0,-(d-2*r)/2);return g};
 const cap=(r,l)=>new T.CapsuleGeometry(r,l,5,16);
 
-export function makeRoom(load,pm,shot,small,gl,base=''){
+export function makeRoom(load,pm,small,gl,base=''){
   const scene=new T.Scene(),R=new T.Group(),cam=new T.PerspectiveCamera(40,1,.05,300);scene.add(R);R.position.set(HERO.face[0],HERO.floor,HERO.face[1]);R.rotation.y=HERO.rot;R.updateMatrixWorld();
   const shell=std('#e9ebee',{roughness:.30,metalness:.05}),joint=std('#23272d',{roughness:.42,metalness:.6}),visor=std('#050608',{roughness:.08,metalness:.4}),accent=std('#d9682c',{roughness:.45}),alu=std('#aab2bc',{metalness:.9,roughness:.32}),lampB=new T.MeshBasicMaterial({color:new T.Color(1.6,3.2,4.6)});
   const m=(g,mt,p,par,r)=>mesh(g,mt,p,par,r),oak=std('#c8a578',{roughness:.5}),white=std('#f3f2ef',{roughness:.4});
@@ -48,7 +49,7 @@ vec3 lm=vA;
 #endif
 lm*=lm*6.;
 #ifdef EVEN
-lm=mix(lm,vec3(dot(lm,vec3(.3,.55,.15))),.72)*vec3(1.62,1.44,1.27);
+lm=mix(lm,vec3(dot(lm,vec3(.3,.55,.15))),.72)*vec3(1.62,1.44,1.27);lm/=1.+.9*max(dot(lm,vec3(.33))-.75,0.);
 #endif
 // the eye adapts to the lamps: a cooler white, deeper corners
 lm*=vec3(.86,1.,1.20)*1.86*mix(.66,1.,smoothstep(0.,.85,dot(lm,vec3(.33))))/(1.+lm*.62)*uOn;irradiance+=lm*PI;
@@ -117,19 +118,20 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
   const part1=()=>merge([[soft(.30,.13,.20,.03)],[cyl(.05,.05,.05,20),[.07,.08,0]],[cyl(.03,.03,.06,16),[-.08,.08,.03]]]),pg=part1(),carry=m(pg,accent,null,R);for(const[x,a]of[[-4.15,.2],[-4.2,1.3]])m(pg,accent,[x,1.0,-17.45],R,[0,a,0]);m(soft(.5,.20,.34,.04),shell,[-2.75,1.10,-17.35],R);
   const brick=soft(.075,.075,.075,.008),bit=m(brick,accent,null,R);m(soft(.46,.02,.34,.006),joint,[1.62,.765,-4.86],R);for(const[x,y,z]of[[0,0,0],[.085,0,0],[-.085,0,0],[0,0,.085],[.085,0,.085],[-.085,0,.085],[0,1,0],[-.085,1,0]])m(brick,y?accent:shell,[1.62+x,.815+y*.078,-4.90+z],R);for(let i=0;i<4;i++)m(brick,accent,[.80+i%2*.10,.795,-5.0+(i>>1)*.11],R);
 
-  // ---- the screen on the far wall
-  const tx=load(shot,t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter}),AS=2210/1022;
-  const panel=new T.Group();panel.position.set(0,2.02,SZ);R.add(panel);const ui=new T.MeshBasicMaterial({map:tx}),face=mesh(new T.PlaneGeometry(1,1),ui,[0,0,.041],panel),frame=m(new T.BoxGeometry(1,1,1),joint,null,panel),edge=mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:new T.Color(1.5,1.2,.8)}),[0,0,-.06],panel);
-  let W=SW,HH=SW/AS;
+  // ---- the sign on the far wall: raised metal letters with a soft light behind them
+  const panel=new T.Group();panel.position.set(0,2.02,SZ);R.add(panel);const FRONT=.10,ink=std('#0b1622',{roughness:.34,metalness:.35}),halo=new T.MeshBasicMaterial({blending:T.AdditiveBlending,transparent:true,depthWrite:false,color:0}),signs={};
+  let W=4.6,HH=1;
+  const sign=tall=>signs[tall]||(signs[tall]=(()=>{const g=new T.Group(),k=(tall?2.7:4.6)/LOGO[tall?'tall':'wide'].w,G=new T.ExtrudeGeometry(logoShapes(tall),{depth:.045/k,curveSegments:10,bevelEnabled:true,bevelThickness:.005/k,bevelSize:.004/k,bevelOffset:-.004/k,bevelSegments:2}),l=logoGlow(tall);
+    mesh(G,ink,[0,0,FRONT-.05],g).scale.setScalar(k);const b=mesh(new T.PlaneGeometry(l.w*k,l.h*k),halo.clone(),[0,0,.012],g);b.material.map=l.t;g.userData.halo=b.material;b.renderOrder=1;panel.add(g);return g})());
 
   // ---- the room itself, the light in it and the people arrive after the first scenes are on screen
   const WHERE={table1: [-1.95, -6.3, 0.12, 0], table2: [0.65, -3.7, 3.141592653589793, 0], table3: [1.95, -6.3, -0.15, 0], engineer: [-4.85, -17.35, 1.5707963267948966, 0], desk1: [8, -13.44, 0, 0], desk2: [5.2, -11.36, 3.141592653589793, 0], coffee: [13.0, -19.5, 3.3415926535897933, 0], visitor: [-8.0, -9.4, -1.5707963267948966, 0], chair2: [-1.75, -12.4, -1.15, -0.04], chair1: [-3.4, -13.45, 0, -0.04], meeting: [-10.6, -22.22, 0, 0], walker: [1.45, -10, 0, 0]};
   const glb=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),want={},fetched=f=>want[f]||(want[f]=fetch(base+f).then(r=>{if(!r.ok)throw 0;return r.blob()}));
   // the models are stored compressed, under a name that delivery networks keep close to the visitor
   const get=async f=>{const b=await fetched(f),raw=globalThis.DecompressionStream?await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():gunzipSync(new Uint8Array(await b.arrayBuffer())).buffer;return glb.parseAsync(raw,'')};
-  const OFFICE='media/office.bin?v=13',PEOPLE='media/people.bin?v=11';
+  const OFFICE='media/office.bin?v=14',PEOPLE='media/people.bin?v=11';
   const load3=async()=>{
-    const one=new T.ImageBitmapLoader().setOptions({imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}),[off,ppl,lm]=await Promise.all([get(OFFICE),get(PEOPLE),new T.TextureLoader().loadAsync(base+'media/office-light.webp'),...photos.map(async([n,t])=>{t.image=await one.loadAsync(base+`media/tex/${n}.webp`);t.flipY=false;t.needsUpdate=true})]);
+    const one=new T.ImageBitmapLoader().setOptions({imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}),[off,ppl,lm]=await Promise.all([get(OFFICE),get(PEOPLE),new T.TextureLoader().loadAsync(base+'media/office-light.webp?v=14'),...photos.map(async([n,t])=>{t.image=await one.loadAsync(base+`media/tex/${n}.webp`);t.flipY=false;t.needsUpdate=true})]);
     lm.flipY=false;lm.colorSpace=T.NoColorSpace;lm.generateMipmaps=false;lm.minFilter=T.LinearFilter;uLM.value=lm;
     const list=[];off.scene.traverse(o=>o.isMesh&&list.push(o));const room=new T.Group();
     for(const o of list){const k=o.name.replace(/_\d+$/,''),g=o.geometry;let mt;
@@ -171,12 +173,13 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
     {const w=stroll(3.42,.7,3,0,11,-7.8),ph=w.far*10+w.turns*Math.PI*4,k=w.amt;dog.g.position.set(w.x+Math.sin(T1*.3)*.15,0,w.z);dog.g.rotation.y=w.a;dog.b.position.y=.55+Math.sin(ph*2)*.012*k;dog.L.forEach(([j,l],i)=>{const p=ph+(i===0||i===3?0:Math.PI);j.rotation.x=.55+Math.sin(p)*.34*k;l.rotation.x=-1.05-Math.max(0,Math.cos(p))*.42*k})}
     // the arm brings cups from the machine to the counter
     {const u=(T1/6)%1,q=ease(part(.08,.42,u))-ease(part(.58,.92,u));const a=-2.723+q*Math.PI;hand.set(12.3+Math.sin(a)*.985,1.30+Math.sin(q*Math.PI)*.35,-21.6+Math.cos(a)*.985);barista.reach(hand.x,hand.y+.10,hand.z,DOWN);if(u<.5)cup.position.copy(hand).y-=.03;else cup.position.set(12.7,1.13,-20.7);cup.scale.setScalar(Math.max(.001,ease(part(0,.06,u))*(1-ease(part(.93,.99,u)))))}
-    ui.color.setRGB(1.05,1.07,1.10).multiplyScalar(lerp(.05,1,ease(part(.30,.52,t))));
+    ink.emissive.setRGB(.80,.86,.95).multiplyScalar(1-ease(shown)); // until the room has arrived the sign shines by itself
+    for(const g of panel.children)g.userData.halo.color.setRGB(1.5,1.18,.80).multiplyScalar(lerp(.25,1,ease(part(.30,.52,t))));
   };
-  const shape=tall=>{const as=tall?1.42:AS;W=tall?3.6:SW;HH=W/as;face.scale.set(W,HH,1);frame.scale.set(W+.09,HH+.09,.07);edge.scale.set(W+.03,HH+.03,.02);const k=as/AS;tx.repeat.set(k,1);tx.offset.set(1-k,0)};
+  const shape=tall=>{const g=sign(!!tall),l=LOGO[tall?'tall':'wide'];for(const o of panel.children)o.visible=o===g;W=tall?2.7:4.6;HH=W*l.h/l.w};
   // Everything that repeats (arm parts, robot limbs, crates) is drawn in one go per shape instead of one by one.
   const packs=new Map(),same=g=>/^(Box|Cylinder|Sphere)Geometry$/.test(g.type)&&!g.userData.moved?g.type+JSON.stringify(g.parameters):g.uuid;
-  R.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o===bay||[face,frame,edge].includes(o))return;const k=[same(o.geometry),o.material.uuid,o.castShadow].join();packs.has(k)||packs.set(k,[]);packs.get(k).push(o)});
+  R.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o===bay)return;const k=[same(o.geometry),o.material.uuid,o.castShadow].join();packs.has(k)||packs.set(k,[]);packs.get(k).push(o)});
   const batches=[];
   let was=null;
   const flip=new T.Group();scene.add(flip);flip.matrixAutoUpdate=false;flip.add(R);
@@ -184,8 +187,8 @@ vec4 ec=textureCubeUV(envMap,roomRay(vL,rv),material.roughness);radiance+=ec.rgb
   const none=new T.Matrix4().makeScale(0,0,0),sync=()=>{scene.updateMatrixWorld(true);for(const[o,l]of batches){for(let i=0;i<l.length;i++)o.setMatrixAt(i,l[i].visible?l[i].matrixWorld:none);o.instanceMatrix.needsUpdate=true}};
   return {scene,cam,arrive,ahead(){fetched(OFFICE).catch(()=>{});fetched(PEOPLE).catch(()=>{})},get ready(){return ready},look(c,t,close=true){if(was===null)shape(was=c.aspect<1);for(const[o]of batches)o.visible=close&&ready>0;bare();bay.visible=false;eyeZ=99;if(close){animate(t,time.value);sync()}else if(posed!==ready){posed=ready;scene.updateMatrixWorld(true)}},
     frame(t,asp,fov,tall){if(was!==tall)shape(was=tall);const k=way(t);for(const[o]of batches)o.visible=ready>0;bare();bay.visible=ready>0;animate(t,time.value);sync();
-      // stop where the screen exactly fills the width
-      const end=SZ+W/(2*Math.tan(fov*Math.PI/360)*asp)*(tall?1.12:1.0)+.041,q=ease(part(.58,.97,t)),z=lerp(k[3],end,q);eyeZ=z;
+      // stop where the sign takes up most of the width
+      const end=SZ+W/(2*Math.tan(fov*Math.PI/360)*asp)/(tall?.78:.60)+FRONT,q=ease(part(.58,.97,t)),z=lerp(k[3],end,q);eyeZ=z;
       p0.set(k[1],lerp(k[2],2.02,q),z);cam.position.copy(R.localToWorld(p0));p0.set(0,lerp(k[4],2.02,q),Math.min(k[5],z-1));cam.up.set(0,1,0);cam.lookAt(R.localToWorld(p0));cam.fov=fov;cam.aspect=asp;cam.updateProjectionMatrix();cam.updateMatrixWorld();return z-SZ},
-    rect(w,h){const f=s=>{const v=V(s*W/2,s*HH/2,.041).applyMatrix4(panel.matrixWorld).project(cam);return[(v.x*.5+.5)*w,(-v.y*.5+.5)*h]},a=f(-1),b=f(1);return{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,w:b[0]-a[0],h:a[1]-b[1]}}};
+    rect(w,h){const f=s=>{const v=V(s*W/2,s*HH/2,FRONT).applyMatrix4(panel.matrixWorld).project(cam);return[(v.x*.5+.5)*w,(-v.y*.5+.5)*h]},a=f(-1),b=f(1);return{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,w:b[0]-a[0],h:a[1]-b[1]}}};
 }

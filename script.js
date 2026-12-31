@@ -35,7 +35,7 @@ if(motion){
   };
   const start=async()=>{
     try{
-      const {createFlight}=await import('./flight.js?v=13');const f=await createFlight(cv,{screen:'media/petawork-front-desk.webp'});
+      const {createFlight}=await import('./flight.js?v=14');const f=await createFlight(cv);
       flight=f;size();await f.ready;f.render(clamp(pos/(film.offsetHeight-H)/FLY),performance.now()/1000);stage.classList.add('live');wake();
       await new Promise(r=>setTimeout(r,60));if(!await f.build()&&location.search!=='?live')throw 0;wake();
     }catch(e){flight=null;stage.classList.remove('live');gauge.hidden=true;film.classList.add('plain');
@@ -53,14 +53,14 @@ if(motion){
     const top=-y0(film),p=clamp(top/(film.offsetHeight-H));
     bar.classList.toggle('day',header()||p>.945&&film.offsetHeight-top>40);
     if(top<film.offsetHeight){
-      if(flight)fly(p);
+      // once the page has turned to daylight the flight behind it is out of sight, and rests
+      if(flight&&p<.945)fly(p);
       beats.forEach((b,i)=>{const [s,e]=SPAN[i],inn=i?part(s,s+.03,p):1,off=part(e,e+.03,p),v=inn*(1-off);b.style.opacity=v;b.style.transform=`translateY(${(1-inn)*44-off*44}px)`;b.style.visibility=v>.01?'visible':'hidden'});
       stills.forEach((i,k)=>i.style.opacity=part([.22,.46][k],[.31,.54][k],p));
-      gauge.style.opacity=flight?1-part(.76,.80,p):0;
-      // the screen on the wall becomes the real product
-      const on=part(.835,.86,p),out=ease(part(.87,.98,p)),sr=on&&flight&&flight.screenRect(),pad=parseFloat(getComputedStyle(box).left),w1=Math.min(W-2*pad,H*.72*2.16),w0=sr?sr.w:w1*1.12;
+      gauge.style.opacity=flight?1-part(.69,.73,p):0;
+      // the sign on the wall becomes the logo on the page
+      const sr=flight&&flight.signRect(),on=sr?part(.835,.86,p):part(.88,.93,p),out=ease(part(.94,.985,p)),w1=W>=H?Math.min(W*.46,760):W*.70,w0=sr?sr.w:w1;
       ui.style.visibility=on?'visible':'hidden';ui.style.opacity=on;ui.style.width=w1+'px';ui.style.transform=`translate(-50%,-50%) scale(${(w0/w1)**(1-out)})`;
-      ui.style.borderRadius=out*10+'px';ui.style.boxShadow=`0 2rem 4rem -2.4rem rgba(11,22,34,${out*.55})`;
       stage.style.setProperty('--scrim',1-.8*part(.62,.67,p));stage.style.setProperty('--dawn',part(.865,.94,p));
     }
     const c=y0(creed),q=part(H*.82,H*.30-creed.offsetHeight*.55,c)*words.length;
@@ -70,7 +70,7 @@ if(motion){
   };
   // keeps running while the flight is on screen, because its robots, ships and traffic move by themselves
   // the camera follows the scroll like a weight on a soft spring, at the same pace on every screen
-  const tick=now=>{const dt=Math.min(.05,(now-then)/1000||.016),k=15;then=now;for(let i=0;i<4;i++){speed+=((scrollY-pos)*k*k-2*k*speed)*dt/4;pos+=speed*dt/4}if(Math.abs(scrollY-pos)<.4&&Math.abs(speed)<4){pos=scrollY;speed=0}draw();const alive=flight&&!document.hidden&&scrollY<film.offsetTop+film.offsetHeight;raf=pos===scrollY&&!alive?0:requestAnimationFrame(tick)};
+  const tick=now=>{const dt=Math.min(.05,(now-then)/1000||.016),k=15;then=now;for(let i=0;i<4;i++){speed+=((scrollY-pos)*k*k-2*k*speed)*dt/4;pos+=speed*dt/4}if(Math.abs(scrollY-pos)<.4&&Math.abs(speed)<4){pos=scrollY;speed=0}draw();const alive=flight&&!document.hidden&&scrollY<film.offsetTop+(film.offsetHeight-H)*.95;raf=pos===scrollY&&!alive?0:requestAnimationFrame(tick)};
   const wake=()=>{if(!raf){then=0;raf=requestAnimationFrame(tick)}};
   addEventListener('scroll',wake,{passive:true});addEventListener('resize',()=>{if(innerWidth!==W||stage.clientHeight!==H){size();draw()}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});

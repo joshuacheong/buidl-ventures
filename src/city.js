@@ -29,26 +29,21 @@ const looks=()=>({uSky:BK.sky,uNoise:BK.noise,uLight:light});
 const EAST=`vec3(${Math.cos(.21).toFixed(5)},0.,${Math.sin(.21).toFixed(5)})`,AXIS=`vec3(${Math.sin(.21).toFixed(5)},0.,${(-Math.cos(.21)).toFixed(5)})`;
 // Walls. Kinds: 0 curtain wall, 1 flats, 2 banded, 3 Tower 3, 4 stone, 5 the hotel, 7 ribbed.
 const WALLS=/*glsl*/`
-uniform highp sampler2DArray uWall;varying vec3 vW,vN,vV;varying vec4 vF;flat varying vec4 vS;
+uniform highp sampler2DArray uWall;varying vec3 vW,vN,vV;varying vec4 vF;flat varying vec4 vS,vB,vC;flat varying vec3 vE,vT;
 vec3 lamp(float r){return r<.55?vec3(1.,.74,.46):r<.88?vec3(1.,.88,.70):vec3(.78,.90,1.);}
 float P(float x,float d){return d*floor(x)+min(fract(x),d);}
 float bar(float x,float a,float b,float w){x-=a;return (P(x+w*.5,b-a)-P(x-w*.5,b-a))/w;}
 vec3 wall(vec3 n,vec3 vd){
-  vec3 t=normalize(cross(vec3(0,1,0),n));float u=dot(vW,t),h=vW.y,st=vS.y,lit=vS.z,tone=hash(vec2(vS.x*71.,3.));
+  vec3 t=normalize(cross(vec3(0,1,0),n));float u=dot(vW,t),h=vW.y,lit=vS.z,tone=vC.z;
   float sunny=max(dot(n,SUN),0.);vec4 nz=texture2D(uNoise,vec2(u,h)/83.+vS.xw*7.);vec3 lm=vec3(0.);if(h<75.)lm=street(vW.xz+n.xz*7.)*exp(-max(h-4.,0.)/17.);
   vec3 amb=UPSKY*(.62+.38*smoothstep(0.,60.,h))+vec3(.42,.19,.10)*sunny*sunny*(.35+.65*smoothstep(10.,90.,h));
-  vec3 base;vec2 cs;float k;
-  if(st>4.5&&st<5.5){
+  vec3 base=vB.rgb,glow=vE;vec2 cs=vC.xy;float k=vB.a;
+  if(k==5.){
     if(abs(dot(n,${AXIS}))>.75){float seam=1.-.16*bar(h/4.1,.0,.04,max(fwidth(h/4.1),1e-4));vec3 c=vec3(.52,.49,.46)*(.86+.28*nz.b)*seam;return c*(amb*1.2+vec3(.30,.33,.72)*(.16+1.05*exp(-h/40.)+.50*exp(-(200.-h)/34.))+vec3(1.,.7,.4)*.35*exp(-h/9.));}
-    cs=vec2(3.5,3.4);if(dot(n,${EAST})>0.){k=5.;base=vec3(.74,.70,.66);}else{k=4.;base=vec3(.050,.066,.095);}}
-  else if(st<.5||st>2.5&&st<3.5){cs=vec2(3.2,4.05);k=0.;base=mix(vec3(.055,.070,.095),vec3(.10,.11,.12),tone);}
-  else if(st<1.5){cs=vec2(3.5,2.9);k=1.;base=mix(vec3(.50,.50,.51),vec3(.56,.48,.41),tone);}
-  else if(st<2.5){cs=vec2(3.,3.9);k=2.;base=mix(vec3(.30,.32,.35),vec3(.50,.48,.45),tone);}
-  else if(st<4.5){cs=vec2(3.4,4.1);k=3.;base=lit>.8?vec3(.56,.44,.28):vec3(.52,.46,.38);}
-  else{cs=vec2(2.4,3.9);k=6.;base=vec3(.44,.46,.49);}
+    if(dot(n,${EAST})<=0.){k=4.;base=vec3(.050,.066,.095);}}
   // one read of the prepared wall. Each stack of sixteen floors starts at another window, so nothing repeats.
   vec2 q=vec2(u,h)/(cs*16.),dx=dFdx(q),dy=dFdy(q);float row=floor(q.y+tone*7.);q+=vec2(floor(hash(vec2(row,vS.x*53.))*16.)/16.+vS.x,floor(tone*16.)/16.);vec4 w=textureGrad(uWall,vec3(q,k),dx*1.25,dy*1.25);if(k==4.||k==5.)w.rgb*=vec3(1.25,.92,.58);
-  float glass=w.a;vec3 e=w.rgb*2.*(.62+lit*1.55)*(k==0.||k==2.||k==6.?1.05*mix(vec3(1.08,.92,.74),vec3(.88,.97,1.08),smoothstep(.50,.80,fract(tone*5.7)))*(.50+.85*fract(tone*9.3)):vec3(1.15));
+  float glass=w.a;vec3 e=w.rgb*glow;
   #ifdef HERO
   {vec2 qh=vec2(u,h)/vec2(5.6,4.3),wd=max(fwidth(qh),1e-4);float near=1.-smoothstep(.025,.075,wd.x);if(near>0.){ // look into the rooms of the tower we fly towards
     vec2 id=floor(qh),f=fract(qh);float r2=hash(id*1.7+vS.x*13.),fl=hash(vec2(id.y,vS.x*37.)),on=step(.62,hash(vec2(floor(id.x*.5+fl*3.),id.y)+7.)*.6+fl*.4);vec3 lc=lamp(fract(r2*7.3));
@@ -62,18 +57,30 @@ vec3 wall(vec3 n,vec3 vd){
   // glass: never quite flat, so the sky and the other towers bend a little from panel to panel
   float fr=pow(1.-max(dot(n,vd),0.),5.);vec2 pq=vec2(u,h)/(k==0.?vec2(1.6,4.05):cs),pi=floor(pq);float pf=1.-smoothstep(.10,.38,max(fwidth(pq.x),fwidth(pq.y)));vec2 wv=vec2(0.);if(pf>0.)wv=vec2(hash(pi+vS.x*31.),hash(pi+vS.x*17.+5.))-.5;vec3 nn=normalize(n+pf*(t*wv.x*.014+vec3(0.,wv.y*.010,0.)));vec3 r=reflect(-vd,nn);r.y=abs(r.y)*.9+.012;
   vec4 s=skyAt(normalize(r));vec3 seen=mix(s.rgb,vec3(.018,.027,.048)+vec3(.55,.38,.20)*(1.-smoothstep(.40,.60,s.a))*step(.05,s.a)*.22,s.a*.62);
-  vec3 tint=k==4.?vec3(.62,.80,1.10):mix(vec3(.70,.88,1.08),vec3(.86,.94,.98),tone);float body=k==5.?.34:k==1.||k==3.?.14:.40;
+  vec3 tint=k==4.?vec3(.62,.80,1.10):vT;float body=k==4.?.40:vC.w;
   vec3 c=base*(1.-glass)*(amb+lm*1.15)*(.88+.24*nz.b);
   c+=glass*(seen*(tint*body+fr*.8)+tint*lm*.05)*(k==5.?.8:1.);
   if(k==3.&&lit>.8)c+=vec3(1.,.50,.13)*(.05+.95*exp(-mod(h-2.,88.)/25.))*(1.-glass)*.78*(.80+.4*nz.b);
   // a bright lobby at street level, between columns
   if(h<11.&&k!=1.&&k!=3.){float y=(h-3.)/7.5,col=bar(u/8.,.10,.90,max(fwidth(u/8.),1e-3)),l=smoothstep(.02,.08,y)*(1.-smoothstep(.86,.92,y))*col;e=mix(e*step(1.,y),vec3(1.,.70,.42)*(.10+.24*y)*(.45+1.1*nz.b),l);}
   return c+e*(1.-fr*.7);}
-void shade(){vec3 n=normalize(vN);float d=length(vV);vec3 vd=-vV/d,c;
+void shade(){if(vF.a>.985){gl_FragColor=vec4(vF.rgb,1.);return;}vec3 n=normalize(vN);float d=length(vV);vec3 vd=-vV/d,c;
   if(abs(n.y)>.6){vec4 nz=texture2D(uNoise,vW.xz/41.);c=mix(vec3(.17,.18,.19),vec3(.30,.30,.30),nz.b*nz.a*1.6)*UPSKY*1.5;if(vS.y>3.5&&vS.y<4.5&&vW.y<30.)c=vec3(.42,.20,.12)*(.7+.5*nz.a)*(UPSKY*1.3+street(vW.xz)*.25);c*=n.y>0.?1.:.35;}else c=wall(n,vd);
   gl_FragColor=vec4(mix(c,vF.rgb,vF.a),1.);}`;
+// what is the same all over a building is worked out once per corner instead of once per point on the screen
+const KINDS=`flat varying vec4 vB,vC;flat varying vec3 vE,vT;
+void kind(){float st=vS.y,lit=vS.z,tone=hash(vec2(vS.x*71.,3.)),k;vec3 base;vec2 cs;
+  if(st>4.5&&st<5.5){cs=vec2(3.5,3.4);k=5.;base=vec3(.74,.70,.66);}
+  else if(st<.5||st>2.5&&st<3.5){cs=vec2(3.2,4.05);k=0.;base=mix(vec3(.055,.070,.095),vec3(.10,.11,.12),tone);}
+  else if(st<1.5){cs=vec2(3.5,2.9);k=1.;base=mix(vec3(.50,.50,.51),vec3(.56,.48,.41),tone);}
+  else if(st<2.5){cs=vec2(3.,3.9);k=2.;base=mix(vec3(.30,.32,.35),vec3(.50,.48,.45),tone);}
+  else if(st<4.5){cs=vec2(3.4,4.1);k=3.;base=lit>.8?vec3(.56,.44,.28):vec3(.52,.46,.38);}
+  else{cs=vec2(2.4,3.9);k=6.;base=vec3(.44,.46,.49);}
+  vB=vec4(base,k);vC=vec4(cs,tone,k==5.?.34:k==1.||k==3.?.14:.40);vT=mix(vec3(.70,.88,1.08),vec3(.86,.94,.98),tone);
+  vE=2.*(.62+lit*1.55)*(k==0.||k==2.||k==6.?1.05*mix(vec3(1.08,.92,.74),vec3(.88,.97,1.08),smoothstep(.50,.80,fract(tone*5.7)))*(.50+.85*fract(tone*9.3)):vec3(1.15));}
+`;
 const bldMat=(o={})=>new T.ShaderMaterial({uniforms:{uT:time,uWall:BK.wall,...looks(),uS:{value:new T.Vector4(...(o.s||[.3,0,.4,0]))}},side:o.side||T.FrontSide,defines:{...(o.own?{OWN:1}:{}),...(o.hero?{HERO:1}:{})},
-  userData:{cut:o.cut||''},vertexShader:SKY+HAZEV+`invariant gl_Position;varying vec4 vF;varying vec3 vW,vN,vV;flat varying vec4 vS;uniform vec4 uS;
+  userData:{cut:o.cut||''},vertexShader:SKY+HAZEV+`invariant gl_Position;varying vec4 vF;varying vec3 vW,vN,vV;flat varying vec4 vS;uniform vec4 uS;`+KINDS+`
     #if defined(USE_INSTANCING)||defined(OWN)
     attribute vec4 aS;
     #endif
@@ -83,6 +90,9 @@ const bldMat=(o={})=>new T.ShaderMaterial({uniforms:{uT:time,uWall:BK.wall,...lo
     #endif
     #ifdef OWN
     vS=aS;
+    #endif
+    #ifndef BARE
+    kind();
     #endif
     vW=p.xyz;vN=normalize(n);vec4 w=modelMatrix*p;vV=w.xyz-cameraPosition;vF=hazeAt(vV);gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:SKY+LOOK+WALLS+'void main(){'+(o.cut||'')+'shade();}'});
@@ -371,8 +381,11 @@ export function makeCity(baked,pm){
   // street trees around the hotel and on the open land behind the towers
   for(let i=0;i<260;i++){const s=rnd(-250,240),[x,n]=along(s,rnd()<.5?rnd(48,64):rnd(70,96));if(inside(x,n)&&shore(x,n)>10&&x<540)trees.push([x,n,rnd(4,7)])}
   for(let i=0;i<1500;i++){const x=rnd(-1500,60),n=rnd(-1750,-640);if(vnoise2(x*.009+4,n*.009)>.42&&inside(x,n)&&shore(x,n)>12&&taken.every(t=>Math.hypot(t[0]-x,t[1]-n)>t[2]+8))trees.push([x,n,rnd(4,8.5)])}
-  for(let i=-16;i<3;i++)for(let k=-1000;k<1100;k+=15)for(const o of[-9,9])for(const g of[0,1]){if(rnd()<.3)continue;const gx=g?k:i*CELL+o,gz=g?-i*CELL+o:-k,x=C*gx+S*gz,n=S*gx-C*gz;
-    if(x<-1000||x>60||n<-1250||n>-560&&x>-420||n>200||!inside(x,n)||shore(x,n)<30||taken.some(t=>Math.hypot(t[0]-x,t[1]-n)<t[2]*.9))continue;trees.push([x,n,rnd(3.2,5.4)]);if(k%60===0)L.push({a:[x,7,-n],c:[2.4,1.7,1.0],s:2.6})}
+  // the greenery of the district stands in the middle of its blocks, and lamps, not trees, line the streets
+  for(let i=-10;i<3;i++)for(let j=-10;j<12;j++)for(let q=0;q<7;q++){const gx=(i+.5)*CELL+rnd(-31,31),gz=(j+.5)*CELL+rnd(-31,31),x=C*gx+S*gz,n=S*gx-C*gz,r=rnd(3.4,6);
+    if(x<-1000||x>60||n<-1250||n>-560&&x>-420||n>200||!inside(x,n)||shore(x,n)<30||taken.some(t=>Math.hypot(t[0]-x,t[1]-n)<t[2]*.9)||B.some(b=>Math.hypot(b[0][0]-x,b[0][2]+n)<Math.hypot(b[1][0],b[1][2])/2+r))continue;trees.push([x,n,r])}
+  for(let i=-16;i<3;i++)for(let k=-1000;k<1100;k+=60)for(const o of[-9,9])for(const g of[0,1]){if(rnd()<.35)continue;const gx=g?k:i*CELL+o,gz=g?-i*CELL+o:-k,x=C*gx+S*gz,n=S*gx-C*gz;
+    if(x<-1000||x>60||n<-1250||n>-560&&x>-420||n>200||!inside(x,n)||shore(x,n)<30||taken.some(t=>Math.hypot(t[0]-x,t[1]-n)<t[2]*.9))continue;L.push({a:[x,7,-n],c:[2.4,1.7,1.0],s:2.6})}
   // cars on the streets of the business district
   for(let i=0;i<420;i++){const g=rnd()<.5,u=Math.floor(rnd(-14,3))*CELL,k=rnd(-900,900),w=rnd()<.5?1:-1,at=(q)=>{const gx=g?q:u+w*2.6,gz=g?-u+w*2.6:-q;return[C*gx+S*gz,S*gx-C*gz]},[x,n]=at(k),[x2,n2]=at(k+w*90);
     if(x<-1050||x>80||n<-1250||n>-560&&x>-420||n>200||!inside(x,n)||!inside(x2,n2)||shore(x,n)<34||taken.some(t=>Math.hypot(t[0]-x,t[1]-n)<t[2]||Math.hypot(t[0]-x2,t[1]-n2)<t[2]))continue;const p=rnd();L.push({a:[x,3.6,-n],b:[x2,3.6,-n2],c:rnd()<.5?[2.6,.30,.12]:[3.0,2.5,1.7],s:1.7,v:.10,p})}
@@ -415,7 +428,7 @@ export function makeCity(baked,pm){
 
   // First only the outlines of all buildings, so that no wall is painted that another wall then covers.
   const pre=[],walls=[];scene.traverse(o=>{if(o.isMesh&&o.material.uniforms?.uWall)walls.push(o)});
-  for(const o of walls){const w=o.material,m=new T.ShaderMaterial({uniforms:{uS:w.uniforms.uS},defines:w.defines,side:w.side,vertexShader:w.vertexShader,colorWrite:false,fragmentShader:'varying vec3 vW;void main(){'+w.userData.cut+'gl_FragColor=vec4(0.);}'});
+  for(const o of walls){const w=o.material,m=new T.ShaderMaterial({uniforms:{uS:w.uniforms.uS},defines:{...w.defines,BARE:1},side:w.side,vertexShader:w.vertexShader,colorWrite:false,fragmentShader:'varying vec3 vW;void main(){'+w.userData.cut+'gl_FragColor=vec4(0.);}'});
     const d=o.isInstancedMesh?new T.InstancedMesh(o.geometry,m,0):new T.Mesh(o.geometry,m);if(o.isInstancedMesh){d.instanceMatrix=o.instanceMatrix;d.count=o.count}d.position.copy(o.position);d.quaternion.copy(o.quaternion);d.scale.copy(o.scale);d.frustumCulled=o.frustumCulled;d.renderOrder=-5;o.parent.add(d);pre.push(d)}
   const cam=new T.PerspectiveCamera(40,1,.5,16000),H=HERO;
   // time, x, height, north, then the point we look at
@@ -438,11 +451,15 @@ export function makeCity(baked,pm){
         vec3 c=leaf*(UPSKY*3.2*m.r+vL*(.10+1.55*m.g)+vec3(.55,.30,.17)*m.r*.16);gl_FragColor=vec4(mix(c,vF.rgb,vF.a),a);}`});
    const quad=new T.PlaneGeometry(2,2),bay=([x,n,,y])=>y||x<420&&n>-640&&n<520&&shore(x,n)<46,tiles=new Map();
    const stand=([x,n])=>{const a=x-134,b=411-n,c=Math.cos(2.95),d=Math.sin(2.95);return Math.abs(a*c+b*d)<84&&Math.abs(b*c-a*d-20)<26};
-   for(const t of trees){if(stand(t))continue;const w=bay(t)?1:0,k=[w,Math.floor(t[0]/600),Math.floor(t[1]/600)].join(),[x,n,r,y=3]=t,q=r*1.45,h=q*rnd(.85,1.15);tiles.has(k)||tiles.set(k,[w,[]]);tiles.get(k)[1].push([[x,y+h*.74,-n],[q,h,q]])}
+   // roads stay open to view: no crown comes near a carriageway or a street of the business district
+   const lanes=roads.flatMap(r=>new T.CatmullRomCurve3(r.map(p=>V(p[0],0,-p[1]))).getSpacedPoints(Math.ceil(r.length*28))),near=new Map(),cell=v=>Math.floor(v/80);for(const p of lanes){const k=cell(p.x)+','+cell(-p.z);near.has(k)||near.set(k,[]);near.get(k).push(p)}
+   const onRoad=(x,n,r)=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const p of near.get(cell(x)+i+','+(cell(n)+j))||[])if(Math.hypot(p.x-x,p.z+n)<r+30)return true;
+     if(x>60&&n<440)return false;const e=v=>Math.abs(v-Math.round(v/CELL)*CELL);return Math.min(e(C*x+S*n),e(S*x-C*n))<r+12};
+   for(const t of trees){if(stand(t)||t[3]===undefined&&onRoad(t[0],t[1],t[2]*1.45))continue;const w=bay(t)?1:0,k=[w,Math.floor(t[0]/1500),Math.floor(t[1]/1500)].join(),[x,n,r,y=3]=t,q=r*1.45,h=q*rnd(.85,1.15);tiles.has(k)||tiles.set(k,[w,[]]);tiles.get(k)[1].push([[x,y+h*.74,-n],[q,h,q]])}
    for(const[w,list]of tiles.values())inst(quad,leafy,list,w?W:U);
    // palms
    const fr=[],fi=[];for(let f=0;f<11;f++){const a=f/11*6.283,up=f%2?.35:.12,b=fr.length/3;for(let k=0;k<=4;k++){const u=k/4,r=u*.42,y=1+up*u-.62*u*u,w=.055*Math.sin(Math.PI*(.18+.82*(1-u)));for(const e of[-1,1])fr.push(Math.cos(a)*r-Math.sin(a)*w*e,y-Math.abs(w)*.5,Math.sin(a)*r+Math.cos(a)*w*e);if(k)fi.push(b+2*k-2,b+2*k,b+2*k-1,b+2*k-1,b+2*k,b+2*k+1)}}
-   const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(fr,3));fg.setIndex(fi);fg.computeVertexNormals();const pl=palms.map(([x,y,z,h])=>[[x,y,z],[h,h,h],turn(rnd(6),rnd(-.06,.06))]);
+   const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(fr,3));fg.setIndex(fi);fg.computeVertexNormals();const pl=palms.filter(([x,,z,h])=>!onRoad(x,-z,h*.42)).map(([x,y,z,h])=>[[x,y,z],[h,h,h],turn(rnd(6),rnd(-.06,.06))]);
    inst(fg,std('#4c6a34',{side:T.DoubleSide,roughness:.7,emissive:'#5a4a22',emissiveIntensity:.35}),pl,W);inst(cyl(.013,.021,1,6).translate(0,.5,0),std('#7a6a58',{emissive:'#6a4a2a',emissiveIntensity:.4}),pl,W)}
   const target=V(),pos=V();
   // Everything that stands still and shares a finish is joined, so that it goes to the graphics card in one piece.
